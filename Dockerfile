@@ -1,4 +1,4 @@
-FROM ghcr.io/hazmi35/node:22-dev-alpine AS build-stage
+FROM ghcr.io/hazmi35/node:26.15.0-dev-alpine@sha256:73d021532aa3f29c8e7be45bc7ba2eb191792cf3155eb571ac3dfd67d196e20b AS build-stage
 
 # Prepare pnpm with corepack (experimental feature)
 RUN corepack enable && corepack prepare pnpm@latest
@@ -22,7 +22,7 @@ RUN pnpm run build
 RUN pnpm prune --production
 
 # Get ready for production
-FROM ghcr.io/hazmi35/node:22-alpine
+FROM ghcr.io/hazmi35/node:26.15.0-alpine@sha256:49708a644a4ab7dd4b3403535cd16994f8ecb0cf949446d0cc57f75afaa424db
 
 LABEL name="venti"
 LABEL maintainer="Kakushin Devs <hello@kakushin.dev>"
