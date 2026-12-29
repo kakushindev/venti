@@ -1,0 +1,58 @@
+# Lavalink configuration for Venti. Copy it to application.yml and fill in the credentials.
+# All options: https://lavalink.dev/configuration/config/file.html
+server:
+  port: 2333
+  address: 0.0.0.0
+
+lavalink:
+  plugins:
+    - dependency: "dev.lavalink.youtube:youtube-plugin:1.18.2"
+      snapshot: false
+    # Spotify and Apple Music, and the sources of the lyrics
+    - dependency: "com.github.topi314.lavasrc:lavasrc-plugin:4.8.3"
+      snapshot: false
+    # Lyrics API, used by the lyrics command
+    - dependency: "com.github.topi314.lavalyrics:lavalyrics-plugin:1.1.0"
+      snapshot: false
+  server:
+    # Keep it the same as "auth" in LAVALINK_NODES. docker-compose.yaml overrides it with LAVALINK_SERVER_PASSWORD
+    password: "youshallnotpass"
+    sources:
+      # Replaced by the plugin above
+      youtube: false
+
+plugins:
+  youtube:
+    enabled: true
+    allowSearch: true
+    clients:
+      - MUSIC
+      - ANDROID_VR
+      - WEB
+      - WEBEMBEDDED
+  lavasrc:
+    # Spotify and Apple Music only provide the song details, the audio is played from YouTube
+    providers:
+      - 'ytsearch:"%ISRC%"'
+      - "ytsearch:%QUERY%"
+    sources:
+      # Enable these after filling in their credentials below
+      spotify: false
+      applemusic: false
+    lyrics-sources:
+      # Neither needs an account
+      lrcLib: true
+      youtube: true
+    spotify:
+      # Create an app on https://developer.spotify.com/dashboard
+      clientId: "your client id"
+      clientSecret: "your client secret"
+      countryCode: "US"
+    applemusic:
+      # https://github.com/topi314/LavaSrc#apple-music
+      mediaAPIToken: "your apple music api token"
+      countryCode: "US"
+  lavalyrics:
+    sources:
+      - lrcLib
+      - youtube

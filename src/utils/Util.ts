@@ -41,6 +41,14 @@ export class Util {
         });
     }
 
+    /** Joins as many lines as fit, and tells how many are left out. */
+    public static fitLines(lines: string[], limit: number): string {
+        let length = 0;
+        const count = lines.findIndex(x => (length += x.length + 1) > limit);
+        if (count === -1) return lines.join("\n");
+        return `${lines.slice(0, count).join("\n")}\n-# And **${lines.length - count}** more...`;
+    }
+
     public static getColor(type: hexColorsType): number {
         return hexColors[type];
     }

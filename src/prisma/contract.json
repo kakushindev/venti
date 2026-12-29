@@ -4,6 +4,10 @@
   "target": "postgres",
   "profileHash": "920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7",
   "roots": {
+    "favorites": {
+      "model": "favorites",
+      "namespace": "public"
+    },
     "guilds": {
       "model": "guilds",
       "namespace": "public"
@@ -13,6 +17,70 @@
     "namespaces": {
       "public": {
         "models": {
+          "favorites": {
+            "fields": {
+              "created_at": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamp-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "identifier": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar"
+                }
+              },
+              "source": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar"
+                }
+              },
+              "track": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              },
+              "user_id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "created_at": {
+                  "column": "created_at"
+                },
+                "identifier": {
+                  "column": "identifier"
+                },
+                "source": {
+                  "column": "source"
+                },
+                "track": {
+                  "column": "track"
+                },
+                "user_id": {
+                  "column": "user_id"
+                }
+              },
+              "namespaceId": "public",
+              "table": "favorites"
+            }
+          },
           "guilds": {
             "fields": {
               "allow_duplicate": {
@@ -126,6 +194,52 @@
       "public": {
         "entries": {
           "table": {
+            "favorites": {
+              "columns": {
+                "created_at": {
+                  "codecId": "pg/timestamp-date@1",
+                  "dataType": "pg/timestamp",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "identifier": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": false
+                },
+                "source": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": false
+                },
+                "track": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "nullable": false
+                },
+                "user_id": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "user_id",
+                  "source",
+                  "identifier"
+                ]
+              },
+              "uniques": []
+            },
             "guilds": {
               "columns": {
                 "allow_duplicate": {
@@ -204,7 +318,28 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "ab545f2f3eae18eb87657646e5fa80eea0af5e7aa8a62ed2775ef56c36762f3c"
+    "storageHash": "8bee64af9c6f4afab67c2e388caade02700891c3ad8131e10a6f986e88d93f86"
+  },
+  "execution": {
+    "executionHash": "f56a3ee97ec6a3a6cfdb8be261de7a7c61df2ef979870f55bbddcb63bdcd76a4",
+    "mutations": {
+      "defaults": [
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "favorites",
+            "field": "created_at",
+            "namespace": "public"
+          }
+        }
+      ]
+    }
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

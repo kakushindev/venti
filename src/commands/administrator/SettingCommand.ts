@@ -46,7 +46,7 @@ export class SettingCommand extends VentiCommand {
 
     public override async contextRun(ctx: VentiContext): Promise<any> {
         if (!(ctx instanceof VentiMessageContext)) await ctx.deferReply();
-        const command = ctx instanceof VentiMessageContext ? (await ctx.args!.pickResult("string")).unwrapOr("").toLowerCase() : ctx.options.getSubcommand(true);
+        const command = await ctx.pickSubcommand();
         switch (command) {
             case "requester":
                 return this.setRequester(ctx);

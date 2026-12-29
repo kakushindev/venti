@@ -3,7 +3,7 @@ import type { Command } from "@sapphire/framework";
 import type { ApplicationCommandOptionData } from "discord.js";
 import { ApplicationCommandOptionType } from "discord.js";
 import type { VentiContext } from "../../structures/CommandContext.js";
-import { VentiMessageContext } from "../../structures/CommandContext.js";
+import { VentiInteractionContext } from "../../structures/CommandContext.js";
 import type { Dispatcher } from "../../structures/Dispatcher.js";
 import { LoopType } from "../../structures/Dispatcher.js";
 import { PlayerCommand } from "../../structures/VentiCommand.js";
@@ -19,6 +19,7 @@ const loopModes = {
     aliases: [],
     name: "loop",
     description: "Choose what to repeat",
+    cooldownLimit: 5,
     preconditions: ["isPlayerPlaying", "memberInVoice", "memberVoiceJoinable", "memberInSameVoice"],
     requiredClientPermissions: ["EmbedLinks"]
 })
@@ -42,7 +43,7 @@ export class LoopCommand extends PlayerCommand {
     ];
 
     public override async playerRun(ctx: VentiContext, dispatcher: Dispatcher): Promise<any> {
-        const mode = ctx instanceof VentiMessageContext ? (await ctx.args!.pickResult("string")).unwrapOr("").toLowerCase() : ctx.options.getSubcommand(true);
+        const mode = await ctx.pickSubcommand();
         if (!Object.hasOwn(loopModes, mode)) {
             return ctx.send({
                 embeds: [
@@ -58,7 +59,8 @@ export class LoopCommand extends PlayerCommand {
         }
         const { type, reply } = loopModes[mode as keyof typeof loopModes];
         dispatcher.loopState = type;
-        await ctx.send({ embeds: [Util.createEmbed("success", reply)] });
+        const acknowledged = ctx instanceof VentiInteractionContext && (await ctx.acknowledge());
+        if (!acknowledged) await ctx.send({ embeds: [Util.createEmbed("success", reply)] });
         return dispatcher.embedPlayer?.update();
     }
 }

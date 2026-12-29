@@ -1,10 +1,15 @@
+import { randomUUID } from "node:crypto";
 import type { APIEmbedField } from "discord.js";
 import { escapeMarkdown } from "discord.js";
 import type { Track as ShoukakuTrack } from "shoukaku";
 import { Images } from "../constants/index.js";
 import { Util } from "../utils/Util.js";
 
+const sourceNames: Record<string, string | undefined> = { youtube: "YouTube", spotify: "Spotify", applemusic: "Apple Music", soundcloud: "SoundCloud" };
+
 export class Track {
+    /** Identifies this request, the same song can be in the queue more than once. */
+    public readonly id = randomUUID();
     public readonly base64: string;
     public readonly info: ShoukakuTrack["info"];
     public readonly displayTitle: string;
@@ -26,6 +31,10 @@ export class Track {
 
     public get displayDuration(): string {
         return this.info.isStream ? "LIVE" : Util.readableTime(this.info.length);
+    }
+
+    public get displaySource(): string {
+        return sourceNames[this.info.sourceName] ?? this.info.sourceName;
     }
 
     /** Embed fields shared by every message that presents a track. */

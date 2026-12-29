@@ -3,6 +3,7 @@ import postgres from "@prisma/orm-postgres/runtime";
 import { contractFromJson } from "@prisma/orm-postgres/static";
 import { SapphireClient } from "@sapphire/framework";
 import * as constants from "../constants/index.js";
+import { Favorites } from "../database/Favorites.js";
 import { GuildSetting } from "../database/GuildSetting.js";
 import type { Contract } from "../prisma/contract.d.js";
 import contractJson from "../prisma/contract.json" with { type: "json" };
@@ -20,7 +21,8 @@ export class Venti extends SapphireClient {
     });
 
     public readonly databases = {
-        guild: new GuildSetting(this)
+        guild: new GuildSetting(this),
+        favorites: new Favorites(this)
     };
 }
 

@@ -50,5 +50,17 @@ export abstract class PlayerCommand extends VentiCommand {
         return this.playerRun(ctx, dispatcher);
     }
 
+    /** Finds the upcoming song someone chose, by its position or from the player. Returns its index in the queue. */
+    protected static async pickUpcoming(ctx: VentiContext, dispatcher: Dispatcher): Promise<number | null> {
+        const id = ctx instanceof VentiInteractionContext ? ctx.values.track : undefined;
+        // The current song has index 0, so the position of an upcoming song equals its index.
+        const index = id ? dispatcher.queue.findIndex(x => x.id === id) : ((await ctx.pickInteger("position")) ?? 0);
+        if (index > 0 && index < dispatcher.queue.length) return index;
+        await ctx.send({
+            embeds: [Util.createEmbed("error", id ? "That song already left the queue." : `Choose a position from \`1\` to \`${dispatcher.queue.queueSize}\` in the queue.`, true)]
+        });
+        return null;
+    }
+
     public abstract playerRun(ctx: VentiContext, dispatcher: Dispatcher): unknown;
 }
