@@ -3,7 +3,6 @@ import type { Command } from "@sapphire/framework";
 import type { ApplicationCommandOptionData } from "discord.js";
 import { ApplicationCommandOptionType } from "discord.js";
 import type { VentiContext } from "../../structures/CommandContext.js";
-import { VentiMessageContext } from "../../structures/CommandContext.js";
 import type { Dispatcher } from "../../structures/Dispatcher.js";
 import { PlayerCommand } from "../../structures/VentiCommand.js";
 import { Util } from "../../utils/Util.js";
@@ -31,7 +30,7 @@ export class SeekCommand extends PlayerCommand {
     ];
 
     public override async playerRun(ctx: VentiContext, dispatcher: Dispatcher): Promise<any> {
-        const duration = ctx instanceof VentiMessageContext ? (await ctx.args!.pickResult("string")).unwrapOr(null) : ctx.options.getString("time", true);
+        const duration = await ctx.pickString("time");
 
         if (!duration || !durationPattern.test(duration)) {
             return ctx.send({

@@ -15,9 +15,27 @@
 Venti the bard— A Discord music bot with Lavalink featured with an awesome new thing on Discord.
 
 ## Features
-- Soon
+- Play songs and playlists from YouTube, Spotify and Apple Music
+- A song request channel with a player: queue, loop, shuffle, volume, filters and a form to add songs
+- Lyrics of the current song
+- Personal favorites
+- Autoplay of similar songs when the queue ends
 
 ## Installation
-- Soon
+Needs Node.js 26, pnpm, PostgreSQL 15 or newer and Lavalink 4.0.8 or newer.
+
+1. Copy `.env_example` to `.env` and fill it in.
+2. Copy `application.example.yml` to `application.yml`. Spotify and Apple Music are off until you add their credentials, everything else works without an account.
+3. Start Lavalink with `docker compose up -d`.
+4. Run `pnpm install`, then `pnpm db:migrate` to create the tables.
+5. Run `pnpm compile`, then `pnpm start`.
+
+### Updating a database from before Prisma 8
+Back it up, then run these once instead of step 4. The first command only records that your tables match the baseline, the second adds what is new.
+
+```sh
+pnpm db:sign 20261229T0657_baseline --no-advance-ref
+pnpm db:migrate
+```
 
 > **© All character belong to [Hoyoverse](https://www.hoyoverse.com/)**

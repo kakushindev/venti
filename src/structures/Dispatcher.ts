@@ -2,14 +2,19 @@ import { clearTimeout, setTimeout } from "node:timers";
 import type { EmbedBuilder, Guild, Message, Snowflake, TextChannel, VoiceChannel, VoiceState } from "discord.js";
 import { codeBlock } from "discord.js";
 import type { Player, TrackEndEvent, TrackExceptionEvent, Track as ShoukakuTrack } from "shoukaku";
+import { LoadType } from "shoukaku";
 import type { DispatcherOptions } from "../typings/index.js";
 import { EmbedPlayer } from "../utils/EmbedPlayer.js";
 import { deleteMessage } from "../utils/Messages.js";
 import { Util } from "../utils/Util.js";
 import { Track } from "./Track.js";
+import type { FilterName } from "./Filters.js";
+import { filterPresets } from "./Filters.js";
+import { ShoukakuHandler } from "./ShoukakuHandler.js";
 import type { Venti } from "./Venti.js";
 
 const nonEnum = { enumerable: false };
+const HISTORY_SIZE = 100;
 
 export enum LoopType {
     NONE = 0,
@@ -48,8 +53,12 @@ export class Dispatcher {
     public timeout: NodeJS.Timeout | null = null;
     public votes: string[] = [];
     public loopState: LoopType = LoopType.NONE;
+    public autoplay = false;
+    public filter: FilterName = "none";
     public player!: Player | null;
     public embedPlayer: EmbedPlayer | undefined;
+    /** Identifiers of songs autoplay must not pick again. */
+    private readonly history = new Set<string>();
     private _lastMusicMessageID: Snowflake | null = null;
     private _lastExceptionMessageID: Snowflake | null = null;
     private _lastVoiceStateUpdateMessageID: Snowflake | null = null;
@@ -123,6 +132,36 @@ export class Dispatcher {
         }
     }
 
+    public async setFilter(name: FilterName): Promise<void> {
+        await this.player?.setFilters(filterPresets[name].options);
+        this.filter = name;
+    }
+
+    /** Picks a song from the YouTube mix of a track. */
+    private async findSimilar(track: Track): Promise<Track | null> {
+        const node = this.client.shoukaku.getIdealNode();
+        if (!node) return null;
+        let { identifier } = track.info;
+        if (track.info.sourceName !== "youtube") {
+            const search = await ShoukakuHandler.restResolve(node, `ytsearch:${track.info.author} ${track.info.title}`);
+            if ("error" in search || search.loadType !== LoadType.SEARCH || search.data.length === 0) return null;
+            identifier = search.data[0].info.identifier;
+            this.remember(identifier);
+        }
+        const mix = await ShoukakuHandler.restResolve(node, `https://www.youtube.com/watch?v=${identifier}&list=RD${identifier}`);
+        if ("error" in mix || mix.loadType !== LoadType.PLAYLIST) return null;
+        const next = mix.data.tracks.find(x => !this.history.has(x.info.identifier));
+        if (!next) return null;
+        // Remembered already, so a song that fails to load is not picked over and over.
+        this.remember(next.info.identifier);
+        return new Track(next, this.client.user!.id);
+    }
+
+    private remember(identifier: string): void {
+        this.history.add(identifier);
+        if (this.history.size > HISTORY_SIZE) this.history.delete(this.history.values().next().value!);
+    }
+
     public destroy(): void {
         if (this.timeout) clearTimeout(this.timeout);
         this.timeout = null;
@@ -140,6 +179,7 @@ export class Dispatcher {
     public handleEvent(player: Player): void {
         player.on("start", async () => {
             this.votes = [];
+            this.remember(this.queue[0].info.identifier);
             void this.embedPlayer?.update();
             if (this.embedPlayer?.message) return;
             const track = this.queue[0];
@@ -160,8 +200,14 @@ export class Dispatcher {
                 return;
             }
             if (this.loopState === LoopType.ALL) this.queue.push(this.queue.previousTrack);
-            if (this.loopState === LoopType.ONE) this.queue.unshift(this.queue.previousTrack);
-            void this.embedPlayer?.update();
+            // A song that was skipped must not come back.
+            if (this.loopState === LoopType.ONE && data.reason === "finished") this.queue.unshift(this.queue.previousTrack);
+            if (this.queue.length === 0 && this.autoplay) {
+                const next = await this.findSimilar(this.queue.previousTrack);
+                // Someone may have stopped the player or requested a song in the meantime.
+                if (this.client.shoukaku.queue.get(this.guild.id) !== this) return;
+                if (next && !this.queue.currentTrack) this.queue.push(next);
+            }
             if (this.queue.length > 0) {
                 await player.playTrack({
                     track: {

@@ -13,3 +13,13 @@ model guilds {
   max_queue         Int?
   default_volume    Int?     @default(100)
 }
+
+model favorites {
+  user_id    String   @db.VarChar
+  source     String   @db.VarChar
+  identifier String   @db.VarChar
+  track      Json
+  created_at DateTime @default(now())
+
+  @@id([user_id, source, identifier])
+}

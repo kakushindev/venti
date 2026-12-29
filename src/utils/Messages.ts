@@ -33,6 +33,6 @@ export async function deleteMessage(channel: TextBasedChannel, id: Snowflake): P
 }
 
 /** Deletes a message after a few seconds, used to keep the requester channel clean. */
-export function expireMessage(message: Message): void {
-    setTimeout(() => void deleteMessage(message.channel, message.id), EXPIRE_AFTER);
+export function expireMessage(message: Message, after = EXPIRE_AFTER): void {
+    setTimeout(() => void deleteMessage(message.channel, message.id), after);
 }

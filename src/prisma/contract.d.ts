@@ -18,8 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'ab545f2f3eae18eb87657646e5fa80eea0af5e7aa8a62ed2775ef56c36762f3c'>;
-export type ExecutionHash = ExecutionHashBase<string>;
+  StorageHashBase<'8bee64af9c6f4afab67c2e388caade02700891c3ad8131e10a6f986e88d93f86'>;
+export type ExecutionHash =
+  ExecutionHashBase<'f56a3ee97ec6a3a6cfdb8be261de7a7c61df2ef979870f55bbddcb63bdcd76a4'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -323,6 +324,14 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 >;
 
 export namespace Models {
+  export type public_favorites = {
+    created_at: FieldOutputTypes['public']['favorites']['created_at'];
+    identifier: FieldOutputTypes['public']['favorites']['identifier'];
+    source: FieldOutputTypes['public']['favorites']['source'];
+    track: FieldOutputTypes['public']['favorites']['track'];
+    user_id: FieldOutputTypes['public']['favorites']['user_id'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_guilds = {
     allow_duplicate: FieldOutputTypes['public']['guilds']['allow_duplicate'];
     default_volume: FieldOutputTypes['public']['guilds']['default_volume'];
@@ -339,6 +348,7 @@ export namespace Models {
 
 export declare const models: {
   public: {
+    favorites: Models.public_favorites;
     guilds: Models.public_guilds;
   };
 };
@@ -361,6 +371,46 @@ type ContractBase = Omit<
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
+            readonly favorites: {
+              columns: {
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly identifier: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly source: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly track: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly user_id: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['user_id', 'source', 'identifier'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
             readonly guilds: {
               columns: {
                 readonly allow_duplicate: {
@@ -446,12 +496,53 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
+    readonly favorites: { readonly namespace: 'public' & NamespaceId; readonly model: 'favorites' };
     readonly guilds: { readonly namespace: 'public' & NamespaceId; readonly model: 'guilds' };
   };
   readonly domain: {
     readonly namespaces: {
       readonly public: {
         readonly models: {
+          readonly favorites: {
+            readonly fields: {
+              readonly created_at: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly identifier: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sql/varchar@1' };
+              };
+              readonly source: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sql/varchar@1' };
+              };
+              readonly track: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly user_id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sql/varchar@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'favorites';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly created_at: { readonly column: 'created_at' };
+                readonly identifier: { readonly column: 'identifier' };
+                readonly source: { readonly column: 'source' };
+                readonly track: { readonly column: 'track' };
+                readonly user_id: { readonly column: 'user_id' };
+              };
+            };
+          };
           readonly guilds: {
             readonly fields: {
               readonly allow_duplicate: {
@@ -539,6 +630,25 @@ type ContractBase = Omit<
     | 'db.scalarList'
   )[];
   readonly extensions: {};
+  readonly execution: {
+    readonly executionHash: ExecutionHash;
+    readonly mutations: {
+      readonly defaults: readonly [
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'favorites';
+            readonly field: 'created_at';
+            readonly namespace: 'public';
+          };
+        },
+      ];
+    };
+  };
   readonly meta: {};
   readonly profileHash: ProfileHash;
 };

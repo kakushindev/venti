@@ -2,11 +2,12 @@ import type { CommandContext } from "@kakushin/command-context";
 import { CommandInteractionCommandContext, MessageCommandContext } from "@kakushin/command-context";
 import type { MessageOptions } from "@sapphire/plugin-editable-commands";
 import { send } from "@sapphire/plugin-editable-commands";
-import type { ChatInputCommandInteraction, InteractionReplyOptions, Message } from "discord.js";
-import { ButtonInteraction, MessageFlags } from "discord.js";
+import type { InteractionEditReplyOptions, InteractionReplyOptions, Message, MessageComponentInteraction, ModalSubmitInteraction } from "discord.js";
+import { ChatInputCommandInteraction, MessageFlags } from "discord.js";
 import { expireMessage } from "../utils/Messages.js";
 
 type SendOptions = Parameters<CommandContext["send"]>[0];
+export type PlayerInteraction = ChatInputCommandInteraction | MessageComponentInteraction | ModalSubmitInteraction;
 
 function isRequesterChannel(ctx: CommandContext): boolean {
     return ctx.client.shoukaku.queue.get(ctx.guildId!)?.embedPlayer?.textChannel?.id === ctx.channelId;
@@ -22,33 +23,88 @@ export class VentiMessageContext extends MessageCommandContext {
         if (this.transient) expireMessage(message);
         return message;
     }
+
+    /** Arguments of a message have an order instead of a name. */
+    public async pickString(_name: string): Promise<string | null> {
+        return (await this.args!.pickResult("string")).unwrapOr(null);
+    }
+
+    public async restString(_name: string): Promise<string | null> {
+        return (await this.args!.restResult("string")).unwrapOr(null);
+    }
+
+    public async pickInteger(_name: string): Promise<number | null> {
+        return (await this.args!.pickResult("integer")).unwrapOr(null);
+    }
+
+    public async pickSubcommand(): Promise<string> {
+        return (await this.pickString("subcommand"))?.toLowerCase() ?? "";
+    }
 }
 
 export class VentiInteractionContext extends CommandInteractionCommandContext {
     /** Replies in the requester channel must not pile up below the player, so only the user sees them. */
     public transient = isRequesterChannel(this);
 
-    /** Accepts a button press without a reply, for actions already visible on the player. Returns false for commands. */
-    public async acknowledgeButton(): Promise<boolean> {
-        const interaction = this.data.context as ButtonInteraction | ChatInputCommandInteraction;
-        if (!(interaction instanceof ButtonInteraction)) return false;
+    /** @param values Options of commands started from the player, whose interactions don't have any. */
+    public constructor(
+        interaction: PlayerInteraction,
+        public readonly values: Readonly<Record<string, string | undefined>> = {}
+    ) {
+        super(interaction as ChatInputCommandInteraction);
+    }
+
+    /** Accepts a press on the player without a reply, for actions already visible there. Returns false for commands. */
+    public async acknowledge(): Promise<boolean> {
+        const { interaction } = this;
+        if (interaction instanceof ChatInputCommandInteraction || interaction.isModalSubmit()) return false;
         await interaction.deferUpdate();
         return true;
     }
 
-    public override async send(options: SendOptions, fetchReply?: true): Promise<Message> {
-        // The player buttons run commands too, and CommandContext would answer those with a regular channel message.
-        const interaction = this.data.context as ButtonInteraction | ChatInputCommandInteraction;
-        const isButton = interaction instanceof ButtonInteraction;
-        // Visibility of a deferred reply was already decided when deferring.
-        if (!isButton && interaction.deferred) return super.send(options, fetchReply);
+    public async defer(): Promise<void> {
+        await this.deferReply(this.isPrivate ? { flags: MessageFlags.Ephemeral } : {});
+    }
 
+    public override async send(options: SendOptions, _fetchReply?: true): Promise<Message> {
+        const { interaction } = this;
         const payload = (typeof options === "string" ? { content: options } : { ...options }) as InteractionReplyOptions;
-        if (this.transient || isButton) payload.flags = MessageFlags.Ephemeral;
-        if (!isButton) return super.send(payload, fetchReply);
+        // deferUpdate() leaves `ephemeral` empty. Editing the reply would then overwrite the player itself.
+        if (interaction.deferred && !interaction.replied && interaction.ephemeral !== null) {
+            return interaction.editReply(payload as InteractionEditReplyOptions);
+        }
+        if (this.isPrivate) payload.flags = MessageFlags.Ephemeral;
         if (interaction.deferred || interaction.replied) return interaction.followUp(payload);
         const response = await interaction.reply({ ...payload, withResponse: true });
         return response.resource!.message!;
+    }
+
+    public pickString(name: string): Promise<string | null> {
+        return Promise.resolve(this.values[name] ?? this.commandOptions?.getString(name) ?? null);
+    }
+
+    public restString(name: string): Promise<string | null> {
+        return this.pickString(name);
+    }
+
+    public pickInteger(name: string): Promise<number | null> {
+        return Promise.resolve(this.commandOptions?.getInteger(name) ?? null);
+    }
+
+    public pickSubcommand(): Promise<string> {
+        return Promise.resolve(this.values.subcommand ?? this.commandOptions?.getSubcommand(false) ?? "");
+    }
+
+    private get interaction(): PlayerInteraction {
+        return this.data.context;
+    }
+
+    private get commandOptions(): ChatInputCommandInteraction["options"] | null {
+        return this.interaction instanceof ChatInputCommandInteraction ? this.interaction.options : null;
+    }
+
+    private get isPrivate(): boolean {
+        return this.transient || !(this.interaction instanceof ChatInputCommandInteraction);
     }
 }
 

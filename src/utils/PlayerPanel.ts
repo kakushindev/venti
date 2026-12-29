@@ -6,17 +6,25 @@ import {
     ContainerBuilder,
     MediaGalleryBuilder,
     MediaGalleryItemBuilder,
+    LabelBuilder,
     MessageFlags,
+    ModalBuilder,
     SeparatorBuilder,
-    TextDisplayBuilder
+    StringSelectMenuBuilder,
+    TextDisplayBuilder,
+    TextInputBuilder,
+    TextInputStyle
 } from "discord.js";
 import { Images } from "../constants/index.js";
 import type { Dispatcher } from "../structures/Dispatcher.js";
 import { LoopType } from "../structures/Dispatcher.js";
+import { filterPresets } from "../structures/Filters.js";
+import { searchSources } from "../structures/ShoukakuHandler.js";
 import type { Track } from "../structures/Track.js";
 import { Util } from "./Util.js";
 
 const QUEUE_LIST_TRACKS = 10;
+const MENU_OPTIONS = 25;
 // All texts of a message share a limit of 4000 characters, this leaves plenty for the current song.
 const QUEUE_LIST_LENGTH = 2_500;
 
@@ -27,14 +35,15 @@ export interface PlayerPanel {
 
 /** The player while a song is loaded. */
 export function createPlayingPanel(dispatcher: Dispatcher): PlayerPanel {
-    const { queue, player, loopState } = dispatcher;
+    const { queue, player } = dispatcher;
     const track = queue[0];
     const paused = player?.paused ?? false;
+    const volume = player?.volume ?? 100;
     const container = new ContainerBuilder()
         .setAccentColor(Util.getColor(paused ? "warn" : "info"))
         .addTextDisplayComponents(
             text(`### ${paused ? "⏸ Paused" : "🎶 Now playing"}\n${track.displayLink}`),
-            text(`🎤 ${Util.fieldValue(track.info.author)} • ⏱️ ${track.displayDuration} • 🙋 <@${track.requester}>`)
+            text(`🎤 ${Util.fieldValue(track.info.author)} • ⏱️ ${track.displayDuration} • 🎧 ${track.displaySource} • 🙋 <@${track.requester}>`)
         )
         .addMediaGalleryComponents(image(track.displayThumbnail))
         .addTextDisplayComponents(text(createQueueList(queue.queued)))
@@ -46,9 +55,17 @@ export function createPlayingPanel(dispatcher: Dispatcher): PlayerPanel {
                 button("skip", "⏭"),
                 button("stop", "⏹", ButtonStyle.Danger)
             ),
-            createModeRow(loopState, queue.queueSize > 1)
+            createModeRow(dispatcher),
+            row(
+                button("volumedown", "🔉").setDisabled(volume <= 1),
+                button("volumeup", "🔊").setDisabled(volume >= 100),
+                button("favorite", "❤️"),
+                button("lyrics", "📜").setLabel("Lyrics"),
+                button("add", "➕", ButtonStyle.Success).setLabel("Add song")
+            )
         )
-        .addTextDisplayComponents(text(`-# 📜 ${queue.queueSize} in queue • 🔊 ${player?.volume ?? 100}%`));
+        .addActionRowComponents(...createMenus(dispatcher))
+        .addTextDisplayComponents(text(`-# 📜 ${queue.queueSize} in queue • 🔊 ${volume}%`));
     return { components: [container], flags: MessageFlags.IsComponentsV2 };
 }
 
@@ -69,7 +86,8 @@ export function createIdlePanel(guild: Guild, prefix: string): PlayerPanel {
                 button("resumepause", "▶️").setDisabled(true),
                 button("skip", "⏭").setDisabled(true),
                 button("stop", "⏹", ButtonStyle.Danger).setDisabled(true)
-            )
+            ),
+            row(button("add", "➕", ButtonStyle.Success).setLabel("Add song"), button("playfavorites", "❤️").setLabel("Play my favorites"))
         )
         .addTextDisplayComponents(text(`-# Prefix in ${Util.fieldValue(guild.name)}: \`${prefix}\``));
     return { components: [container], flags: MessageFlags.IsComponentsV2 };
@@ -90,7 +108,7 @@ export function createQueueList(tracks: Track[]): string {
     return `**🎼 Up next**\n${lines.join("\n")}`;
 }
 
-function createModeRow(loopState: LoopType, canShuffle: boolean): ActionRowBuilder<ButtonBuilder> {
+function createModeRow({ loopState, autoplay, queue }: Dispatcher): ActionRowBuilder<ButtonBuilder> {
     const [emoji, label] = {
         [LoopType.NONE]: ["🔁", "Loop: Off"],
         [LoopType.ALL]: ["🔁", "Loop: Queue"],
@@ -98,8 +116,47 @@ function createModeRow(loopState: LoopType, canShuffle: boolean): ActionRowBuild
     }[loopState];
     return row(
         button("loop", emoji, loopState === LoopType.NONE ? ButtonStyle.Secondary : ButtonStyle.Primary).setLabel(label),
-        button("shuffle", "🔀").setLabel("Shuffle").setDisabled(!canShuffle)
+        button("shuffle", "🔀")
+            .setLabel("Shuffle")
+            .setDisabled(queue.queueSize < 2),
+        button("autoplay", "♾️", autoplay ? ButtonStyle.Primary : ButtonStyle.Secondary).setLabel(`Autoplay: ${autoplay ? "On" : "Off"}`)
     );
+}
+
+function createMenus({ queue, filter }: Dispatcher): ActionRowBuilder<StringSelectMenuBuilder>[] {
+    const filters = new StringSelectMenuBuilder()
+        .setCustomId("player_filter")
+        .addOptions(Object.entries(filterPresets).map(([value, { label, emoji }]) => ({ value, label, emoji: { name: emoji }, default: value === filter })));
+    const menus = [filters];
+    if (queue.queueSize > 0) {
+        const upcoming = queue.queued.slice(0, MENU_OPTIONS).map((x, i) => ({
+            value: x.id,
+            label: `${i + 1}. ${x.info.title}`.slice(0, 100),
+            description: `${x.info.author.slice(0, 80)} • ${x.displayDuration}`
+        }));
+        menus.unshift(new StringSelectMenuBuilder().setCustomId("player_queue").setPlaceholder("🎼 Play now or remove a song...").addOptions(upcoming));
+    }
+    return menus.map(x => new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(x));
+}
+
+/** The form behind the button to add a song. */
+export function createRequestModal(): ModalBuilder {
+    return new ModalBuilder()
+        .setCustomId("player_add")
+        .setTitle("🎵 What shall I play?")
+        .addLabelComponents(
+            new LabelBuilder()
+                .setLabel("Song name or link")
+                .setDescription("Links from YouTube, Spotify and Apple Music work, playlists too")
+                .setTextInputComponent(new TextInputBuilder().setCustomId("query").setStyle(TextInputStyle.Short).setMaxLength(500)),
+            new LabelBuilder()
+                .setLabel("Where to search for a song name")
+                .setStringSelectMenuComponent(
+                    new StringSelectMenuBuilder()
+                        .setCustomId("source")
+                        .addOptions(Object.entries(searchSources).map(([value, { name }]) => ({ value, label: name, default: value === "youtube" })))
+                )
+        );
 }
 
 /** The ID after the prefix is the name of the command to run, see the interactionCreate listener. */

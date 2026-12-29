@@ -15,7 +15,7 @@ import { Util } from "../../utils/Util.js";
 })
 export class ResumeCommand extends PlayerCommand {
     public override async playerRun(ctx: VentiContext, dispatcher: Dispatcher): Promise<void> {
-        const isButton = ctx instanceof VentiInteractionContext && (await ctx.acknowledgeButton());
+        const isButton = ctx instanceof VentiInteractionContext && (await ctx.acknowledge());
         if (!dispatcher.player?.paused) {
             if (isButton) return;
             await ctx.send({
