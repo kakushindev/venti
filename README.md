@@ -38,4 +38,8 @@ pnpm db:sign 20261229T0657_baseline --no-advance-ref
 pnpm db:migrate
 ```
 
+## Privacy and terms
+
+Venti doesn't keep your messages. The [privacy policy](PRIVACY.md) explains what it does store, and the [terms of service](TERMS.md) apply when you use the bot.
+
 > **© All character belong to [Hoyoverse](https://www.hoyoverse.com/)**
