@@ -1,4 +1,16 @@
 {
 	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
-	"extends": ["github>kakushindev/renovate-config"]
+	"extends": [
+		"github>kakushindev/renovate-config"
+	],
+	"minimumReleaseAge": "2 days",
+	"packageRules": [
+		{
+			"description": "The oldest version that works, not the newest one",
+			"matchDepTypes": [
+				"engines"
+			],
+			"enabled": false
+		}
+	]
 }
