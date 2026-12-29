@@ -6,16 +6,15 @@ import process from "node:process";
 import { BucketScope } from "@sapphire/framework";
 import "dotenv/config";
 import { IntentsBitField } from "discord.js";
-import { devs, isDev, prefix } from "./config.js";
+import { devs, hasMessageContent, isDev, prefix } from "./config.js";
 import { Venti } from "./structures/Venti.js";
 
 const client = new Venti({
     intents: [
         IntentsBitField.Flags.Guilds,
         IntentsBitField.Flags.GuildMessages,
-        IntentsBitField.Flags.MessageContent,
-        IntentsBitField.Flags.GuildVoiceStates,
-        IntentsBitField.Flags.GuildMembers
+        ...(hasMessageContent ? [IntentsBitField.Flags.MessageContent] : []),
+        IntentsBitField.Flags.GuildVoiceStates
     ],
     loadMessageCommandListeners: true,
     fetchPrefix: () => prefix,
@@ -29,6 +28,8 @@ const client = new Venti({
         pino: {
             name: "venti",
             timestamp: true,
+            // The body of a failed reply can quote what someone searched for
+            redact: ["err.requestBody"],
             level: isDev ? "debug" : "info",
             transport: {
                 targets: [{ target: "pino-pretty", level: isDev ? "debug" : "info", options: { translateTime: "SYS:yyyy-mm-dd HH:MM:ss.l o" } }]

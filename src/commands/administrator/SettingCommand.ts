@@ -8,7 +8,7 @@ import { VentiMessageContext } from "../../structures/CommandContext.js";
 import { VentiCommand } from "../../structures/VentiCommand.js";
 import { EmbedPlayer } from "../../utils/EmbedPlayer.js";
 import { deleteMessage } from "../../utils/Messages.js";
-import { createIdlePanel } from "../../utils/PlayerPanel.js";
+import { createIdlePanel, requestHint } from "../../utils/PlayerPanel.js";
 import { Util } from "../../utils/Util.js";
 
 // Reading the player back from the REST API needs the message history.
@@ -94,7 +94,7 @@ export class SettingCommand extends VentiCommand {
             });
         }
         return ctx.send({
-            embeds: [Util.createEmbed("success", `My stage is set in ${channel.toString()}! Send a song name or a link there, and I'll play it.`, true)]
+            embeds: [Util.createEmbed("success", `My stage is set in ${channel.toString()}! To request a song there, ${requestHint}.`, true)]
         });
     }
 
