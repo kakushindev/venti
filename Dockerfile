@@ -1,4 +1,4 @@
-FROM ghcr.io/hazmi35/node:26-dev-alpine AS build-stage
+FROM ghcr.io/hazmi35/node:26-dev-alpine@sha256:e153bd35aa4d4ab4e571f0d994ebe1f9bbe387719203d13ea0311c9b72f59244 AS build-stage
 
 # Install pnpm (corepack is no longer bundled with Node.js), keep in sync with packageManager in package.json
 RUN npm install --global pnpm@12.31.0
@@ -22,7 +22,7 @@ RUN pnpm run compile
 RUN pnpm prune --prod
 
 # Get ready for production
-FROM ghcr.io/hazmi35/node:26-alpine
+FROM ghcr.io/hazmi35/node:26-alpine@sha256:01a72f86c941377c4fe40a49eb28e3c4e5eae14de4b2d8345b70aaf65b32da26
 
 LABEL name="venti"
 LABEL maintainer="Kakushin Devs <hello@kakushin.dev>"
