@@ -1,7 +1,7 @@
-FROM ghcr.io/hazmi35/node:22-dev-alpine AS build-stage
+FROM ghcr.io/hazmi35/node:26-dev-alpine AS build-stage
 
-# Prepare pnpm with corepack (experimental feature)
-RUN corepack enable && corepack prepare pnpm@latest
+# Install pnpm (corepack is no longer bundled with Node.js), keep in sync with packageManager in package.json
+RUN npm install --global pnpm@12.31.0
 
 # Copy package.json, lockfile and npm config files
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml *.npmrc  ./
@@ -19,10 +19,10 @@ COPY . .
 RUN pnpm run build
 
 # Prune devDependencies
-RUN pnpm prune --production
+RUN pnpm prune --prod
 
 # Get ready for production
-FROM ghcr.io/hazmi35/node:22-alpine
+FROM ghcr.io/hazmi35/node:26-alpine
 
 LABEL name="venti"
 LABEL maintainer="Kakushin Devs <hello@kakushin.dev>"
@@ -33,4 +33,4 @@ COPY --from=build-stage /tmp/build/node_modules ./node_modules
 COPY --from=build-stage /tmp/build/dist ./dist
 
 # Start the app with node
-CMD ["node", "--experimental-specifier-resolution=node", "dist/main.js"]
+CMD ["node", "dist/main.js"]

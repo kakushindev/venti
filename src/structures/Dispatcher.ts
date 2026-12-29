@@ -1,12 +1,10 @@
-/* eslint-disable no-unused-vars */
-/* eslint-disable promise/prefer-await-to-callbacks */
-/* eslint-disable promise/prefer-await-to-then */
-import { setTimeout } from "node:timers";
-import type { Guild, Snowflake, TextChannel, VoiceChannel, VoiceState } from "discord.js";
-import { TrackEndReason } from "lavalink-api-types/v4";
+import { clearTimeout, setTimeout } from "node:timers";
+import type { EmbedBuilder, Guild, Message, Snowflake, TextChannel, VoiceChannel, VoiceState } from "discord.js";
+import { codeBlock } from "discord.js";
 import type { Player, TrackEndEvent, TrackExceptionEvent, Track as ShoukakuTrack } from "shoukaku";
 import type { DispatcherOptions } from "../typings/index.js";
 import { EmbedPlayer } from "../utils/EmbedPlayer.js";
+import { deleteMessage } from "../utils/Messages.js";
 import { Util } from "../utils/Util.js";
 import { Track } from "./Track.js";
 import type { Venti } from "./Venti.js";
@@ -33,9 +31,10 @@ export class Queue extends Array<Track> {
         return this.filter((x, i) => i !== 0);
     }
 
+    /** Shuffles the upcoming tracks, the first one is playing and has to stay in place. */
     public shuffle(): void {
-        for (let i = this.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
+        for (let i = this.length - 1; i > 1; i--) {
+            const j = 1 + Math.floor(Math.random() * i);
             [this[i], this[j]] = [this[j], this[i]];
         }
     }
@@ -55,7 +54,10 @@ export class Dispatcher {
     private _lastExceptionMessageID: Snowflake | null = null;
     private _lastVoiceStateUpdateMessageID: Snowflake | null = null;
 
-    public constructor(public readonly client: Venti, public readonly options: DispatcherOptions) {
+    public constructor(
+        public readonly client: Venti,
+        public readonly options: DispatcherOptions
+    ) {
         Object.assign(this, {
             guild: options.guild,
             textChannel: options.textChannel,
@@ -68,14 +70,16 @@ export class Dispatcher {
         });
     }
 
-    public async connect(): Promise<{ success: boolean; error?: string; }> {
+    public async connect(): Promise<{ success: boolean; error?: string }> {
         if (this.player) return { success: true };
-        const response = await this.client.shoukaku.joinVoiceChannel({
-            guildId: this.guild.id,
-            shardId: this.guild.shardId,
-            channelId: this.voiceChannel.id,
-            deaf: true
-        }).catch((error: unknown) => ({ error: (error as Error).message }));
+        const response = await this.client.shoukaku
+            .joinVoiceChannel({
+                guildId: this.guild.id,
+                shardId: this.guild.shardId,
+                channelId: this.voiceChannel.id,
+                deaf: true
+            })
+            .catch((error: unknown) => ({ error: (error as Error).message }));
         if ("error" in response) return { success: false, error: response.error };
         this.embedPlayer = new EmbedPlayer(this);
         await this.embedPlayer.fetch();
@@ -85,15 +89,10 @@ export class Dispatcher {
     }
 
     public async addTracks(
-        data: { track: ShoukakuTrack; requester: string; }[]
-    ): Promise<{ duplicate: string[]; overload: string[]; success: string[]; queueLimit: number | null; }> {
-        const settings = await this.client.databases.guild.get(this.guild.id, {
-            select: {
-                allow_duplicate: true,
-                max_queue: true
-            }
-        });
-        const added: { duplicate: string[]; overload: string[]; success: string[]; queueLimit: number | null; } = {
+        data: { track: ShoukakuTrack; requester: string }[]
+    ): Promise<{ duplicate: string[]; overload: string[]; success: string[]; queueLimit: number | null }> {
+        const settings = await this.client.databases.guild.get(this.guild.id);
+        const added: { duplicate: string[]; overload: string[]; success: string[]; queueLimit: number | null } = {
             duplicate: [],
             overload: [],
             success: [],
@@ -114,7 +113,19 @@ export class Dispatcher {
         return added;
     }
 
+    /** Sends an embed to the text channel. The player has to keep going when that fails, so it never throws. */
+    public async announce(embed: EmbedBuilder): Promise<Message | null> {
+        try {
+            return await this.textChannel.send({ embeds: [embed], allowedMentions: { parse: [] } });
+        } catch (error) {
+            this.client.logger.error(error);
+            return null;
+        }
+    }
+
     public destroy(): void {
+        if (this.timeout) clearTimeout(this.timeout);
+        this.timeout = null;
         if (this.player) {
             void this.player.destroy();
             void this.client.shoukaku.leaveVoiceChannel(this.guild.id);
@@ -128,17 +139,20 @@ export class Dispatcher {
 
     public handleEvent(player: Player): void {
         player.on("start", async () => {
+            this.votes = [];
             void this.embedPlayer?.update();
-            if (!this.embedPlayer?.message) {
-                this.oldMusicMessage = await this.textChannel.send({
-                    embeds: [
-                        Util.createEmbed("info", `Started playing: \`${this.queue[0].displayTitle}\``)
-                    ]
-                }).then(x => x.id);
-            }
+            if (this.embedPlayer?.message) return;
+            const track = this.queue[0];
+            const message = await this.announce(
+                Util.createEmbed("info", track.displayLink)
+                    .setAuthor({ name: "🎶 Now playing" })
+                    .setThumbnail(track.displayThumbnail)
+                    .addFields(...track.displayFields, track.requesterField)
+            );
+            this.oldMusicMessage = message?.id ?? null;
         });
         player.on("end", async (data: TrackEndEvent) => {
-            if (data.reason === TrackEndReason.Replaced) return;
+            if (data.reason === "replaced") return;
             this.queue.previousTrack = this.queue[0];
             this.queue.shift();
             if (["loadFailed", "cleanup"].includes(data.reason) && this.queue.length > 0) {
@@ -157,21 +171,20 @@ export class Dispatcher {
                 return;
             }
             if (!this.embedPlayer?.message) {
-                await this.textChannel.send({
-                    embeds: [
-                        Util.createEmbed("info", "We've run out of songs! Better queue up some more tunes.")
-                            .setTitle("**Queue Concluded**")
-                    ]
-                }).then(x => x.id);
+                await this.announce(
+                    Util.createEmbed("info", "That was the last song in the queue. Add another with `play`, and I'll sing on for the price of an apple!").setTitle(
+                        "🍃 The ballad has ended"
+                    )
+                );
             }
             this.destroy();
         });
         player.on("exception", async (data: TrackExceptionEvent) => {
-            this.oldExceptionMessage = await this.textChannel.send({
-                embeds: [
-                    Util.createEmbed("error", `There is an exception while trying to play this track:\n\`\`\`java\n${data.exception.message}\`\`\``, true)
-                ]
-            }).then(x => x.id);
+            const track = this.queue.currentTrack;
+            const message = await this.announce(
+                Util.createEmbed("error", `I couldn't play ${track ? track.displayLink : "this song"}, one of my strings snapped!\n${codeBlock(data.exception.message)}`, true)
+            );
+            this.oldExceptionMessage = message?.id ?? null;
             if (this.embedPlayer?.textChannel) {
                 setTimeout(() => {
                     this.oldExceptionMessage = null;
@@ -194,9 +207,7 @@ export class Dispatcher {
 
     public set oldMusicMessage(id: Snowflake | null) {
         if (this._lastMusicMessageID !== null) {
-            this.textChannel.messages.fetch(this._lastMusicMessageID)
-                .then(async m => m.delete())
-                .catch((error: unknown) => this.client.logger.error(error));
+            void deleteMessage(this.textChannel, this._lastMusicMessageID);
         }
         this._lastMusicMessageID = id;
     }
@@ -207,9 +218,7 @@ export class Dispatcher {
 
     public set oldVoiceStateUpdateMessage(id: Snowflake | null) {
         if (this._lastVoiceStateUpdateMessageID !== null) {
-            this.textChannel.messages.fetch(this._lastVoiceStateUpdateMessageID)
-                .then(async m => m.delete())
-                .catch((error: unknown) => this.client.logger.error(error));
+            void deleteMessage(this.textChannel, this._lastVoiceStateUpdateMessageID);
         }
         this._lastVoiceStateUpdateMessageID = id;
     }
@@ -220,9 +229,7 @@ export class Dispatcher {
 
     public set oldExceptionMessage(id: Snowflake | null) {
         if (this._lastExceptionMessageID !== null) {
-            this.textChannel.messages.fetch(this._lastExceptionMessageID)
-                .then(async m => m.delete())
-                .catch((error: unknown) => this.client.logger.error(error));
+            void deleteMessage(this.textChannel, this._lastExceptionMessageID);
         }
         this._lastExceptionMessageID = id;
     }

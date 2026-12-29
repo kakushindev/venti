@@ -1,12 +1,12 @@
-/* eslint-disable typescript/no-unsafe-assignment */
 import { Buffer } from "node:buffer";
 import { inspect } from "util";
-import { codeBlock, EmbedBuilder } from "@discordjs/builders";
 import { ApplyOptions } from "@sapphire/decorators";
 import { Command } from "@sapphire/framework";
 import type { CommandOptions, Args } from "@sapphire/framework";
 import { reply } from "@sapphire/plugin-editable-commands";
 import type { Message } from "discord.js";
+import { codeBlock } from "discord.js";
+import { Util } from "../../utils/Util.js";
 
 @ApplyOptions<CommandOptions>({
     aliases: [],
@@ -20,26 +20,24 @@ export class EvalCommand extends Command {
     public async messageRun(message: Message, args: Args): Promise<any> {
         const msg = message;
         const userArgument = await args.restResult("string");
-        const value = userArgument.unwrapOr(null);
-        if (!value) return reply(message, { embeds: [new EmbedBuilder().setDescription("❌ | You need to input code")] });
-        const code = value
-            .replaceAll("`", `\`${String.fromCodePoint(8_203)}`)
-            .replaceAll("@", `@${String.fromCodePoint(8_203)}`)
-            .replace(this.container.client.token!, "[Censored]");
+        const code = userArgument.unwrapOr(null);
+        if (!code) return reply(message, { embeds: [Util.createEmbed("error", "Give me some code to run.", true)] });
         try {
-            // eslint-disable-next-line no-eval
+            // oxlint-disable-next-line no-eval -- this is the purpose of the command, only owners can use it
             let { evaled } = await EvalCommand.parseEval(eval(code));
             if (typeof evaled !== "string") evaled = inspect(evaled, { depth: 0 });
-            await reply(msg, {
-                content: codeBlock("js", evaled)
-            });
-        } catch (error: any) {
-            await reply(msg, {
-                content: codeBlock("js", (error as Error).message)
-            });
+            await reply(msg, { content: this.format(evaled) });
+        } catch (error) {
+            await reply(msg, { content: this.format(String(error)) });
         }
 
         return null;
+    }
+
+    /** Hides the bot token, and keeps the output inside a single code block and message. */
+    private format(output: string): string {
+        const zeroWidthSpace = String.fromCodePoint(8_203);
+        return codeBlock("js", output.replaceAll(this.container.client.token!, "[Censored]").slice(0, 1_800).replaceAll("```", `\`${zeroWidthSpace}\`\``));
     }
 
     public static parseType(input: unknown): string {
@@ -59,14 +57,9 @@ export class EvalCommand extends Command {
         return input === null || input === undefined ? "Void" : input.constructor.name;
     }
 
-    // eslint-disable-next-line typescript/explicit-module-boundary-types
-    public static async parseEval(input: any): Promise<{ evaled: string; type: string; }> {
-        const isPromise =
-            input instanceof Promise &&
-            typeof input.then === "function" &&
-            typeof input.catch === "function";
+    public static async parseEval(input: any): Promise<{ evaled: string; type: string }> {
+        const isPromise = input instanceof Promise && typeof input.then === "function" && typeof input.catch === "function";
         if (isPromise) {
-            // eslint-disable-next-line no-param-reassign
             input = await input;
             return {
                 evaled: input,

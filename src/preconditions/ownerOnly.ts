@@ -9,6 +9,6 @@ import { devs } from "../config.js";
 })
 export class ownerOnly extends Precondition {
     public messageRun(message: Message): PreconditionResult {
-        return devs.includes(message.author.id) ? this.ok() : this.error({ message: "Only bot owner can do this" });
+        return devs.includes(message.author.id) ? this.ok() : this.error({ message: "This tune is reserved for my owners." });
     }
 }

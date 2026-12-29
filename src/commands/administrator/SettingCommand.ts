@@ -1,13 +1,17 @@
-import { ActionRowBuilder, ButtonBuilder } from "@discordjs/builders";
 import { ApplyOptions } from "@sapphire/decorators";
-import type { ApplicationCommandRegistry, Args } from "@sapphire/framework";
-import { Command, RegisterBehavior } from "@sapphire/framework";
-import { ApplicationCommandOptionType, ButtonStyle } from "discord.js";
-import type { GuildCacheMessage, ApplicationCommandOptionData, ChatInputCommandInteraction, TextChannel } from "discord.js";
-import { devGuilds, isDev, prefix } from "../../config.js";
-import { CommandContext } from "../../structures/CommandContext.js";
+import type { Command } from "@sapphire/framework";
+import type { ApplicationCommandOptionData, GuildBasedChannel, PermissionsString } from "discord.js";
+import { ActionRowBuilder, ApplicationCommandOptionType, ButtonBuilder, ButtonStyle, inlineCode } from "discord.js";
+import { prefix } from "../../config.js";
+import type { VentiContext } from "../../structures/CommandContext.js";
+import { VentiMessageContext } from "../../structures/CommandContext.js";
+import { VentiCommand } from "../../structures/VentiCommand.js";
 import { EmbedPlayer } from "../../utils/EmbedPlayer.js";
+import { deleteMessage } from "../../utils/Messages.js";
 import { Util } from "../../utils/Util.js";
+
+// Reading the player back from the REST API needs the message history.
+const requesterPermissions: PermissionsString[] = ["ViewChannel", "SendMessages", "EmbedLinks", "ReadMessageHistory"];
 
 @ApplyOptions<Command.Options>({
     aliases: [],
@@ -17,17 +21,17 @@ import { Util } from "../../utils/Util.js";
     requiredUserPermissions: ["ManageGuild"],
     requiredClientPermissions: ["EmbedLinks"]
 })
-export class SettingCommand extends Command {
-    private readonly commands: ApplicationCommandOptionData[] = [
+export class SettingCommand extends VentiCommand {
+    protected override readonly slashOptions: ApplicationCommandOptionData[] = [
         {
             name: "requester",
             type: ApplicationCommandOptionType.Subcommand,
-            description: "Set text channel requester",
+            description: "Choose the text channel for song requests",
             options: [
                 {
                     name: "channel",
                     type: ApplicationCommandOptionType.Channel,
-                    description: "Text channel to set",
+                    description: "Text channel to use",
                     required: true
                 }
             ]
@@ -35,165 +39,93 @@ export class SettingCommand extends Command {
         {
             name: "removerequester",
             type: ApplicationCommandOptionType.Subcommand,
-            description: "Remove text channel requester"
+            description: "Stop using the song request channel"
         }
     ];
 
-    public override registerApplicationCommands(registry: ApplicationCommandRegistry): void {
-        registry.registerChatInputCommand({
-            name: this.name,
-            description: this.description,
-            options: this.commands
-        }, {
-            registerCommandIfMissing: true,
-            behaviorWhenNotIdentical: RegisterBehavior.Overwrite,
-            guildIds: isDev ? devGuilds : []
+    public override async contextRun(ctx: VentiContext): Promise<any> {
+        if (!(ctx instanceof VentiMessageContext)) await ctx.deferReply();
+        const command = ctx instanceof VentiMessageContext ? (await ctx.args!.pickResult("string")).unwrapOr("").toLowerCase() : ctx.options.getSubcommand(true);
+        switch (command) {
+            case "requester":
+                return this.setRequester(ctx);
+            case "removerequester":
+                return this.removeRequester(ctx);
+            default:
+                return ctx.send({
+                    embeds: [Util.createEmbed("error", `Choose a setting: ${this.slashOptions.map(x => inlineCode(x.name)).join(", ")}.`, true)]
+                });
+        }
+    }
+
+    private async setRequester(ctx: VentiContext): Promise<any> {
+        const channel = (
+            ctx instanceof VentiMessageContext ? (await ctx.args!.pickResult("channel")).unwrapOr(null) : ctx.options.getChannel("channel", true)
+        ) as GuildBasedChannel | null;
+        if (!channel?.isTextBased() || channel.guildId !== ctx.guildId) {
+            return ctx.send({
+                embeds: [Util.createEmbed("error", "Please choose a **text channel** from this server.", true)]
+            });
+        }
+
+        const data = await this.container.client.databases.guild.get(ctx.guildId);
+        const current = await EmbedPlayer.resolveRequesterChannel(ctx.guild!, { channel: data.requester_channel, message: data.requester_message });
+        if (current.channel) {
+            return ctx.send({
+                embeds: [Util.createEmbed("error", `I already take song requests in ${current.channel.toString()}. Use \`set removerequester\` first to move me.`, true)]
+            });
+        }
+
+        const missing = channel.permissionsFor(ctx.client.user)?.missing(requesterPermissions) ?? requesterPermissions;
+        if (missing.length > 0) {
+            return ctx.send({
+                embeds: [Util.createEmbed("error", `I need these permissions in ${channel.toString()}:\n${missing.map(x => `- ${Util.readablePermission(x)}`).join("\n")}`, true)]
+            });
+        }
+
+        try {
+            const message = await channel.send({
+                embeds: [EmbedPlayer.generateDefaultEmbed(ctx.guild!, data.prefix ?? prefix)],
+                components: [SettingCommand.createPlayerButtons()]
+            });
+            await this.container.client.databases.guild.setGuildRequester(ctx.guildId, channel.id, message.id);
+        } catch (error) {
+            this.container.logger.error(error);
+            return ctx.send({
+                embeds: [Util.createEmbed("error", `I couldn't set up the player: ${inlineCode((error as Error).message)}`, true)]
+            });
+        }
+        return ctx.send({
+            embeds: [Util.createEmbed("success", `My stage is set in ${channel.toString()}! Send a song name or a link there, and I'll play it.`, true)]
         });
     }
 
-    public async chatInputRun(interaction: ChatInputCommandInteraction<"cached">): Promise<any> {
-        await interaction.deferReply();
-        return this.run(interaction.options.getSubcommand(true), new CommandContext(interaction));
-    }
-
-    public async messageRun(message: GuildCacheMessage<"cached">, args: Args): Promise<any> {
-        const cmd = await args.pickResult("string");
-        const value = cmd.unwrapOr(null);
-        const validCommands = this.commands.map(x => x.name);
-        if (!value || !validCommands.includes(value.toLowerCase())) {
-            return message.channel.send({
-                embeds: [
-                    Util.createEmbed("error", `Invalid sub-command. Available sub-command: ${validCommands.map(x => `\`${x}\``).join(", ")}`)
-                ]
+    private async removeRequester(ctx: VentiContext): Promise<any> {
+        const { guild: settings } = this.container.client.databases;
+        const data = await settings.fetchGuildRequester(ctx.guildId!);
+        if (!data.channel || !data.message) {
+            return ctx.send({
+                embeds: [Util.createEmbed("error", "There is no song request channel in this server.", true)]
             });
         }
-        return this.run(value.toLowerCase(), new CommandContext(message, args));
+        const channel = ctx.guild!.channels.cache.get(data.channel);
+        if (channel?.isTextBased()) await deleteMessage(channel, data.message);
+        await settings.clearGuildRequester(ctx.guildId!);
+        return ctx.send({
+            embeds: [Util.createEmbed("success", "I packed up my stage. You can request songs with `play` in any channel again.", true)]
+        });
     }
 
-    public async run(command: string, ctx: CommandContext): Promise<any> {
-        switch (command) {
-            case "requester": {
-                const channelArgs = await ctx.args?.pick("channel");
-                let channel = ctx.options?.getChannel("channel", true);
-                if ((!channelArgs?.isTextBased() && !ctx.options) || (!ctx.args && !channel?.isTextBased())) {
-                    return ctx.send({
-                        embeds: [
-                            Util.createEmbed("error", "Please mention a valid **text channel**")
-                        ]
-                    });
-                }
-                channel ??= channelArgs as TextChannel;
-                const data = await this.container.client.databases.guild.get(ctx.context.guildId!, {
-                    select: {
-                        requester_channel: true,
-                        requester_message: true
-                    }
-                });
-                const oldRequester = ctx.context.guild!.channels.cache.get(data.requester_channel!);
-                if (oldRequester?.isTextBased()) {
-                    const message = await oldRequester.messages.fetch(data.requester_message!).catch(() => null);
-                    if (message) {
-                        return ctx.send({
-                            embeds: [Util.createEmbed("error", `Already setup in ${oldRequester.toString()}`)]
-                        });
-                    }
-                }
-                if (!channel.permissionsFor(this.container.client.user!.id)?.has(["SendMessages", "AttachFiles"])) {
-                    return ctx.send({
-                        embeds: [Util.createEmbed("error", "I need these permissions to make requester channel: `SEND_MESSAGES`, `ATTACH_FILES`")]
-                    });
-                }
-                if (channel.isTextBased()) {
-                    data.requester_channel = channel.id;
-                    const msg = await channel.send({
-                        embeds: [
-                            EmbedPlayer.generateDefaultEmbed(ctx.context.guild!, data.prefix ?? prefix)
-                        ],
-                        components: [
-                            new ActionRowBuilder<ButtonBuilder>()
-                                .addComponents(
-                                    new ButtonBuilder()
-                                        .setCustomId("player_resumepause")
-                                        .setEmoji({
-                                            name: "▶️"
-                                        })
-                                        .setStyle(ButtonStyle.Secondary),
-                                    new ButtonBuilder()
-                                        .setCustomId("player_skip")
-                                        .setEmoji({
-                                            name: "⏭"
-                                        })
-                                        .setStyle(ButtonStyle.Secondary),
-                                    new ButtonBuilder()
-                                        .setCustomId("player_loop")
-                                        .setEmoji({
-                                            name: "🔁"
-                                        })
-                                        .setStyle(ButtonStyle.Secondary),
-                                    new ButtonBuilder()
-                                        .setCustomId("player_stop")
-                                        .setEmoji({
-                                            name: "⏹"
-                                        })
-                                        .setStyle(ButtonStyle.Danger),
-                                    new ButtonBuilder()
-                                        .setCustomId("player_shuffle")
-                                        .setEmoji({
-                                            name: "🔀"
-                                        })
-                                        .setStyle(ButtonStyle.Success)
-                                )
-                        ]
-                    }).catch((error: unknown) => ({ error: (error as Error).message }));
-                    if ("error" in msg) {
-                        return ctx.send({
-                            embeds: [
-                                Util.createEmbed("error", `Couldn't send player message: \`${msg.error}\``, true)
-                            ]
-                        });
-                    }
-                    data.requester_message = msg.id;
-                }
-                await this.container.client.prisma.guilds.update({
-                    where: { id: ctx.context.guildId! },
-                    data
-                });
-                await ctx.send({
-                    embeds: [Util.createEmbed("info", `Set requester channel to: <#${data.requester_channel!}>`)]
-                });
-                break;
-            }
-            case "removerequester": {
-                const oldRequester = await EmbedPlayer.resolveRequesterChannel(
-                    ctx.context.guild!,
-                    await this.container.client.databases.guild.fetchGuildRequester(ctx.context.guildId!)
-                );
-                if (!oldRequester.channel) {
-                    return ctx.send({
-                        embeds: [Util.createEmbed("error", "There's no requester channel in this server")]
-                    });
-                }
-                if (oldRequester.message?.deletable) await oldRequester.message.delete();
-                await this.container.client.prisma.guilds.update({
-                    where: { id: ctx.context.guildId! },
-                    data: {
-                        requester_channel: null,
-                        requester_message: null
-                    }
-                });
-                await ctx.send({
-                    embeds: [Util.createEmbed("info", "Deleted requester channel")]
-                });
-                break;
-            }
-            default:
-                return ctx.send({
-                    embeds: [
-                        Util.createEmbed("error", "An unknown error occurred. Please try again later.")
-                    ]
-                });
-        }
-
-        return null;
+    private static createPlayerButtons(): ActionRowBuilder<ButtonBuilder> {
+        const buttons: [id: string, emoji: string, style: ButtonStyle][] = [
+            ["resumepause", "▶️", ButtonStyle.Secondary],
+            ["skip", "⏭", ButtonStyle.Secondary],
+            ["loop", "🔁", ButtonStyle.Secondary],
+            ["stop", "⏹", ButtonStyle.Danger],
+            ["shuffle", "🔀", ButtonStyle.Success]
+        ];
+        return new ActionRowBuilder<ButtonBuilder>().addComponents(
+            buttons.map(([id, name, style]) => new ButtonBuilder().setCustomId(`player_${id}`).setEmoji({ name }).setStyle(style))
+        );
     }
 }

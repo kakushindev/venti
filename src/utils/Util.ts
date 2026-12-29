@@ -1,6 +1,5 @@
 import { URL } from "url";
-import { EmbedBuilder } from "@discordjs/builders";
-import { Colors } from "discord.js";
+import { Colors, EmbedBuilder, escapeMarkdown } from "discord.js";
 import type { ColorResolvable } from "discord.js";
 import prettyMilliseconds from "pretty-ms";
 import { embedInfoColor, Emojis } from "../constants/index.js";
@@ -13,10 +12,17 @@ const hexColors: Record<hexColorsType, ColorResolvable> = {
     warn: Colors.Yellow
 };
 
-// eslint-disable-next-line typescript/no-extraneous-class
+// oxlint-disable-next-line typescript/no-extraneous-class -- existing namespace for helpers
 export class Util {
+    public static readonly commandErrorMessage = "Oh no, that hit a sour note! Something went wrong on my side, please try again.";
+
     public static durationToMS(dur: string): number {
-        return dur.split(":").map(Number).reduce((acc, curr) => curr + (acc * 60)) * 1_000;
+        return (
+            dur
+                .split(":")
+                .map(Number)
+                .reduce((acc, curr) => curr + acc * 60) * 1_000
+        );
     }
 
     public static formatDate(dateFormat: Intl.DateTimeFormat, date: Date | number = new Date()): string {
@@ -37,13 +43,22 @@ export class Util {
     }
 
     public static createEmbed(type: hexColorsType, message?: string, emoji = false): EmbedBuilder {
-        const embed = new EmbedBuilder()
-            .setColor(hexColors[type] as number);
+        const embed = new EmbedBuilder().setColor(hexColors[type]);
 
         if (message) embed.setDescription(message);
         if (type === "error" && emoji) embed.setDescription(`${Emojis.NO} **|** ${message!}`);
         if (type === "success" && emoji) embed.setDescription(`${Emojis.YES} **|** ${message!}`);
         return embed;
+    }
+
+    /** Escapes a value for an embed field, which can be neither empty nor longer than 1024 characters. */
+    public static fieldValue(value: string): string {
+        return escapeMarkdown(value.slice(0, 256)) || "Unknown";
+    }
+
+    /** Turns a permission name into the way Discord shows it, "EmbedLinks" becomes "Embed Links". */
+    public static readablePermission(permission: string): string {
+        return permission.replaceAll(/(?<=[a-z])(?=[A-Z])/gu, " ");
     }
 
     public static readableTime(duration: number): string {
@@ -59,20 +74,6 @@ export class Util {
             output = `${hours.toString().padStart(2, "0")}:${output}`;
         }
         return output;
-    }
-
-    // eslint-disable-next-line no-unused-vars
-    public static chunk<T>(arr: T[], len: number): T[][];
-    // eslint-disable-next-line no-unused-vars
-    public static chunk(arr: string, len: number): string[];
-    public static chunk(...args: any[]): any[] {
-        // eslint-disable-next-line typescript/no-unsafe-assignment
-        const [arr, len] = args as [any, number];
-        const rest: (typeof arr)[] = [];
-        // eslint-disable-next-line typescript/no-unsafe-member-access, typescript/no-unsafe-call
-        for (let i = 0; i < arr.length; i += len) { rest.push(arr.slice(i, i + len)); }
-        // eslint-disable-next-line typescript/no-unsafe-return
-        return rest;
     }
 
     public static isValidURL(url: string): boolean {

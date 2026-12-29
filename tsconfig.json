@@ -1,16 +1,19 @@
 {
-	"extends": ["@tsconfig/node20"],
+	"extends": ["@tsconfig/node26"],
 	"compilerOptions": {
 		"outDir": "./dist",
-		"baseUrl": ".",
+		"rootDir": "./src",
 		"strict": true,
+		"module": "nodenext",
+		"moduleResolution": "nodenext",
+		"types": ["node"],
+		"resolveJsonModule": true,
 		"verbatimModuleSyntax": false,
-		"noUncheckedIndexedAccess": false,
-        "moduleResolution": "nodenext"
+		"noUncheckedIndexedAccess": false
 	},
 	"include": [
 		"src/**/*.ts",
-		"src/**/*.d.ts",
+		"src/**/*.d.ts"
 	],
 	"exclude": ["**/node_modules", "**/.*/", "dist"]
 }

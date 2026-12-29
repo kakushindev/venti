@@ -1,26 +1,27 @@
-/* eslint-disable typescript/consistent-type-definitions */
-import Prisma from "@prisma/client";
+import process from "node:process";
+import postgres from "@prisma/orm-postgres/runtime";
+import { contractFromJson } from "@prisma/orm-postgres/static";
 import { SapphireClient } from "@sapphire/framework";
-import type { ClientOptions } from "discord.js";
 import * as constants from "../constants/index.js";
 import { GuildSetting } from "../database/GuildSetting.js";
+import type { Contract } from "../prisma/contract.d.js";
+import contractJson from "../prisma/contract.json" with { type: "json" };
 import { Util } from "../utils/Util.js";
 import { ShoukakuHandler } from "./ShoukakuHandler.js";
-
-const { PrismaClient } = Prisma;
 
 export class Venti extends SapphireClient {
     public readonly shoukaku = new ShoukakuHandler(this);
     public readonly util = new Util();
     public readonly constants = constants;
-    public readonly prisma = new PrismaClient();
+    public readonly prisma = postgres({
+        contract: contractFromJson<Contract>(contractJson),
+        url: process.env.DATABASE_URL,
+        poolOptions: { connectionTimeoutMillis: 5_000 }
+    });
+
     public readonly databases = {
         guild: new GuildSetting(this)
     };
-
-    public constructor(opt: ClientOptions) {
-        super(opt);
-    }
 }
 
 declare module "@sapphire/framework" {
@@ -38,7 +39,7 @@ declare module "@sapphire/framework" {
 declare module "discord.js" {
     interface Client {
         shoukaku: ShoukakuHandler;
-        prisma: Prisma.PrismaClient;
+        prisma: Venti["prisma"];
         util: Util;
         databases: Venti["databases"];
     }

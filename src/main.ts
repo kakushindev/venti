@@ -1,11 +1,12 @@
 // Sapphire Plugins
 import "@sapphire/plugin-editable-commands/register";
+import "@kakushin/pino-logger/register";
 
 import process from "node:process";
 import { BucketScope } from "@sapphire/framework";
 import "dotenv/config";
 import { IntentsBitField } from "discord.js";
-import { devs, prefix } from "./config.js";
+import { devs, isDev, prefix } from "./config.js";
 import { Venti } from "./structures/Venti.js";
 
 const client = new Venti({
@@ -25,21 +26,14 @@ const client = new Venti({
         scope: BucketScope.Channel
     },
     logger: {
-        // pino: {
-        //     name: "venti",
-        //     timestamp: true,
-        //     level: isDev ? "debug" : "info",
-        //     formatters: {
-        //         bindings: () => ({
-        //             pid: "Venti"
-        //         })
-        //     },
-        //     transport: {
-        //         targets: [
-        //             { target: "pino-pretty", level: isDev ? "debug" : "info", options: { translateTime: "SYS:yyyy-mm-dd HH:MM:ss.l o" } }
-        //         ]
-        //     }
-        // }
+        pino: {
+            name: "venti",
+            timestamp: true,
+            level: isDev ? "debug" : "info",
+            transport: {
+                targets: [{ target: "pino-pretty", level: isDev ? "debug" : "info", options: { translateTime: "SYS:yyyy-mm-dd HH:MM:ss.l o" } }]
+            }
+        }
     }
 });
 

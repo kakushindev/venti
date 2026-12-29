@@ -1,14 +1,10 @@
-/* eslint-disable unicorn/expiring-todo-comments */
-/* eslint-disable promise/prefer-await-to-callbacks */
-/* eslint-disable promise/prefer-await-to-then */
-/* eslint-disable require-atomic-updates */
 import { setTimeout, clearTimeout } from "node:timers";
 import { ApplyOptions } from "@sapphire/decorators";
 import { Listener } from "@sapphire/framework";
-import { cast } from "@sapphire/utilities";
-import type { Collection, GuildMember, Message, Snowflake, VoiceChannel, VoiceState } from "discord.js";
+import type { Collection, GuildMember, Snowflake, VoiceChannel, VoiceState } from "discord.js";
 import { deleteQueueTimeout } from "../../config.js";
 import type { Dispatcher } from "../../structures/Dispatcher.js";
+import { expireMessage } from "../../utils/Messages.js";
 import { Util } from "../../utils/Util.js";
 
 @ApplyOptions<Listener.Options>({
@@ -24,7 +20,7 @@ export class VoiceStateUpdateEvent extends Listener {
         const oldID = oldVC?.id;
         const newID = newVC?.id;
         const queueVCId = dispatcher.voiceChannel.id;
-        const queueVC = cast<VoiceChannel | undefined>(newState.guild.channels.cache.get(cast<string>(dispatcher.voiceChannel.id)));
+        const queueVC = newState.guild.channels.cache.get(queueVCId) as VoiceChannel | undefined;
         const oldMember = oldState.member;
         const member = newState.member;
         const queueVCMembers = queueVC?.members.filter(m => !m.user.bot);
@@ -37,22 +33,12 @@ export class VoiceStateUpdateEvent extends Listener {
                 await dispatcher.player?.setPaused(true);
                 clearTimeout(dispatcher.timeout!);
                 this.container.client.logger.info(`Disconnected from the voice channel at ${newState.guild.name}, the queue was deleted.`);
-                const msg = await dispatcher.textChannel.send({
-                    embeds: [
-                        Util.createEmbed("warn", "I was disconnected from the voice channel, the queue will be deleted")
-                    ]
-                })
-                    .then(m => {
-                        dispatcher.oldMusicMessage = null; dispatcher.oldVoiceStateUpdateMessage = null; return m;
-                    })
-                    .catch((error: unknown) => {
-                        this.container.client.logger.error(error);
-                    });
-                if (dispatcher.embedPlayer?.textChannel) {
-                    setTimeout(async () => {
-                        if (msg?.deletable) await msg.delete();
-                    }, 5_000);
-                }
+                const msg = await dispatcher.announce(
+                    Util.createEmbed("warn", "Someone disconnected me from the voice channel, so I cleared the queue. How rude! Use `play` to call me back.").setTitle(
+                        "🍃 Blown away"
+                    )
+                );
+                if (msg && dispatcher.embedPlayer?.textChannel) expireMessage(msg);
                 dispatcher.destroy();
             } catch (error) {
                 this.container.client.logger.error(error);
@@ -69,23 +55,12 @@ export class VoiceStateUpdateEvent extends Listener {
         }
 
         // Handle when user leaves voice channel
-        if (
-            queueVCId &&
-            queueVCMembers &&
-            oldID === queueVCId &&
-            newID !== queueVCId &&
-            !member?.user.bot &&
-            dispatcher.timeout === null &&
-            deleteQueueTimeout !== 0
-        ) await this.doTimeout(queueVCMembers, dispatcher);
+        if (queueVCId && queueVCMembers && oldID === queueVCId && newID !== queueVCId && !member?.user.bot && dispatcher.timeout === null && deleteQueueTimeout !== 0) {
+            await this.doTimeout(queueVCMembers, dispatcher);
+        }
 
         // Handle when user joins voice channel or bot gets moved
-        if (
-            newID === queueVCId &&
-            !member?.user.bot &&
-            deleteQueueTimeout !== 0 &&
-            queueVCMembers
-        ) await this.resumeTimeout(queueVCMembers, dispatcher);
+        if (newID === queueVCId && !member?.user.bot && deleteQueueTimeout !== 0 && queueVCMembers) await this.resumeTimeout(queueVCMembers, dispatcher);
 
         return null;
     }
@@ -100,32 +75,25 @@ export class VoiceStateUpdateEvent extends Listener {
             const duration = Util.formatMS(deleteQueueTimeout);
             dispatcher.oldVoiceStateUpdateMessage = null;
             dispatcher.timeout = setTimeout(async () => {
-                dispatcher.oldMusicMessage = null; dispatcher.oldVoiceStateUpdateMessage = null;
-                const msg = await dispatcher.textChannel.send({
-                    embeds: [
-                        Util.createEmbed("error", `**${duration}** have passed and there is no one who joins my voice channel, the queue was deleted.`)
-                            .setTitle("⏹ Queue deleted.")
-                    ]
-                }).catch((error: unknown) => this.container.client.logger.error(error));
+                const inRequester = Boolean(dispatcher.embedPlayer?.textChannel);
                 dispatcher.destroy();
-                if (dispatcher.embedPlayer?.textChannel) {
-                    setTimeout(async () => {
-                        if ((msg as Message | undefined)?.deletable) await (msg as Message).delete();
-                    }, 5_000);
-                }
+                const notice = await dispatcher.announce(
+                    Util.createEmbed("warn", `Nobody came back within **${duration}**, so I left and cleared the queue. Use \`play\` when you want another song!`).setTitle(
+                        "⏹ Queue cleared"
+                    )
+                );
+                if (notice && inRequester) expireMessage(notice);
             }, deleteQueueTimeout);
-            dispatcher.textChannel.send({
-                embeds: [
-                    Util.createEmbed("warn", `
-Everyone has left from my voice channel, to save resources, the queue was paused.
-If there's no one who joins my voice channel in the next **${duration}**, the queue will be deleted.
-                    `)
-                        .setTitle("⏸ Queue paused.")
-                ]
-            }).then(m => {
-                dispatcher.oldVoiceStateUpdateMessage = m.id; return m;
-            }).catch((error: unknown) => this.container.client.logger.error(error));
-        } catch (error) { this.container.client.logger.error(error); }
+            const msg = await dispatcher.announce(
+                Util.createEmbed(
+                    "warn",
+                    `Everyone left, and a bard without an audience is just talking to the wind. Come back within **${duration}**, or I'll clear the queue.`
+                ).setTitle("⏸ Music paused")
+            );
+            if (msg) dispatcher.oldVoiceStateUpdateMessage = msg.id;
+        } catch (error) {
+            this.container.client.logger.error(error);
+        }
 
         return null;
     }
@@ -139,7 +107,9 @@ If there's no one who joins my voice channel in the next **${duration}**, the qu
                 dispatcher.oldVoiceStateUpdateMessage = null;
                 void dispatcher.embedPlayer?.update();
                 await dispatcher.player.setPaused(false);
-            } catch (error) { this.container.client.logger.error(error); }
+            } catch (error) {
+                this.container.client.logger.error(error);
+            }
         }
 
         return null;

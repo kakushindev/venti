@@ -1,73 +1,43 @@
 import { ApplyOptions } from "@sapphire/decorators";
-import type { ApplicationCommandRegistry, Args } from "@sapphire/framework";
-import { Command, RegisterBehavior } from "@sapphire/framework";
+import type { Command } from "@sapphire/framework";
+import type { ApplicationCommandOptionData } from "discord.js";
 import { ApplicationCommandOptionType } from "discord.js";
-import type { ChatInputCommandInteraction, Message } from "discord.js";
-import { devGuilds, isDev } from "../../config.js";
-import { CommandContext } from "../../structures/CommandContext.js";
+import type { VentiContext } from "../../structures/CommandContext.js";
+import { VentiMessageContext } from "../../structures/CommandContext.js";
+import type { Dispatcher } from "../../structures/Dispatcher.js";
+import { PlayerCommand } from "../../structures/VentiCommand.js";
 import { Util } from "../../utils/Util.js";
 
 @ApplyOptions<Command.Options>({
     aliases: [],
     name: "volume",
-    description: "Change current playback volume",
+    description: "Change the volume of the music",
     preconditions: ["isPlayerPlaying", "memberInVoice", "memberVoiceJoinable", "memberInSameVoice"],
     requiredClientPermissions: ["EmbedLinks"]
 })
-export class VolumeCommand extends Command {
-    public override registerApplicationCommands(registry: ApplicationCommandRegistry): void {
-        registry.registerChatInputCommand({
-            name: this.name,
-            description: this.description,
-            options: [
-                {
-                    name: "volume",
-                    description: "Volume to set (1 - 100)",
-                    type: ApplicationCommandOptionType.Integer,
-                    maxValue: 100,
-                    minValue: 1
-                }
-            ]
-        }, {
-            registerCommandIfMissing: true,
-            guildIds: isDev ? devGuilds : [],
-            behaviorWhenNotIdentical: RegisterBehavior.Overwrite
-        });
-    }
+export class VolumeCommand extends PlayerCommand {
+    protected override readonly slashOptions: ApplicationCommandOptionData[] = [
+        {
+            name: "volume",
+            description: "Volume to set (1 - 100)",
+            type: ApplicationCommandOptionType.Integer,
+            maxValue: 100,
+            minValue: 1,
+            required: true
+        }
+    ];
 
-    public async chatInputRun(interaction: ChatInputCommandInteraction<"cached">): Promise<any> {
-        return this.run(new CommandContext(interaction));
-    }
-
-    public async messageRun(message: Message, args: Args): Promise<any> {
-        return this.run(new CommandContext(message, args));
-    }
-
-    public async run(ctx: CommandContext): Promise<any> {
-        const dispatcher = this.container.client.shoukaku.queue.get(ctx.context.guildId!);
-        if (dispatcher?.embedPlayer?.textChannel?.id === ctx.context.channelId) ctx.isInsideRequesterChannel = true;
-        const argsVolume = await ctx.args?.restResult("integer");
-        if (argsVolume?.isErr() && !ctx.options) {
+    public override async playerRun(ctx: VentiContext, dispatcher: Dispatcher): Promise<any> {
+        const volume = ctx instanceof VentiMessageContext ? (await ctx.args!.pickResult("integer")).unwrapOr(null) : ctx.options.getInteger("volume", true);
+        if (volume === null || volume < 1 || volume > 100) {
             return ctx.send({
-                embeds: [
-                    Util.createEmbed("error", "Please provide a valid number between 1 - 100", true)
-                ]
+                embeds: [Util.createEmbed("error", `The volume has to be a whole number from \`1\` to \`100\`. It is \`${dispatcher.player!.volume}\` right now.`, true)]
             });
         }
-        const volume = argsVolume?.unwrapOr(null) ?? ctx.options?.getInteger("volume", true);
-        if (!volume || Number.isNaN(volume) || volume < 1 || volume > 100) {
-            return ctx.send({
-                embeds: [
-                    Util.createEmbed("error", "Please provide a valid number between 1 - 100", true)
-                ]
-            });
-        }
-        await dispatcher?.player?.setGlobalVolume(volume * 100);
+        await dispatcher.player?.setGlobalVolume(volume);
         await ctx.send({
-            embeds: [
-                Util.createEmbed("success", `🔊 **|** Changed current volume to ${volume}%`)
-            ]
+            embeds: [Util.createEmbed("success", `🔊 **|** Volume set to **${volume}%**.`)]
         });
-        return dispatcher?.embedPlayer?.update();
+        return dispatcher.embedPlayer?.update();
     }
 }

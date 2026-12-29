@@ -1,5 +1,5 @@
 import { ApplyOptions } from "@sapphire/decorators";
-import type { ChatInputCommand, ChatInputCommandContext } from "@sapphire/framework";
+import type { ChatInputCommand, ChatInputCommandContext, ChatInputCommandDeniedPayload } from "@sapphire/framework";
 import { Events, Listener } from "@sapphire/framework";
 import type { ChatInputCommandInteraction, Interaction } from "discord.js";
 import { LoopType } from "../../structures/Dispatcher.js";
@@ -27,8 +27,10 @@ export class InteractionCreateListener extends Listener {
                 commandId: interaction.customId
             };
             if (!preconditionsResult.isOk()) {
-                // eslint-disable-next-line typescript/no-unsafe-argument
-                return this.container.client.emit(Events.ChatInputCommandDenied, preconditionsResult.unwrapErr(), { command, interaction } as any);
+                return this.container.client.emit(Events.ChatInputCommandDenied, preconditionsResult.unwrapErr(), {
+                    command,
+                    interaction
+                } as unknown as ChatInputCommandDeniedPayload);
             }
             if (command.name === "loop") {
                 await interaction.deferUpdate();

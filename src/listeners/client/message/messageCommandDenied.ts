@@ -1,46 +1,18 @@
-/* eslint-disable typescript/no-unsafe-enum-comparison */
-import { setTimeout } from "node:timers";
 import type { Events, MessageCommandDeniedPayload, UserError } from "@sapphire/framework";
-import { Identifiers, Listener } from "@sapphire/framework";
-import type { APIEmbed, MessageCreateOptions, PermissionsString } from "discord.js";
-import { Util } from "../../../utils/Util.js";
+import { Listener } from "@sapphire/framework";
+import { VentiMessageContext } from "../../../structures/CommandContext.js";
+import { createDeniedEmbed } from "../../../utils/DeniedEmbed.js";
 
 export class MessageCommandDeniedListener extends Listener<typeof Events.MessageCommandDenied> {
-    public override async run({ context, message: content, identifier }: UserError, { message }: MessageCommandDeniedPayload): Promise<any> {
-        if (Reflect.get(new Object(context), "silent")) return;
-        const payload: MessageCreateOptions = {
-            embeds: [
-                Util.createEmbed("error", content, true)
-            ]
-        };
-        const cooldownRemaining = Reflect.get(new Object(context), "remaining") as number | undefined;
-        if (cooldownRemaining && identifier === Identifiers.PreconditionCooldown) {
-            payload.embeds = [
-                Util.createEmbed("error", `**${message.author.username}**, please wait **${(cooldownRemaining / 1_000).toFixed(1)}** cooldown time.`, true)
-            ];
-        }
-        const missingPerms = Reflect.get(new Object(context), "missing") as PermissionsString[] | undefined;
-        if (missingPerms && [Identifiers.PreconditionClientPermissions, Identifiers.PreconditionUserPermissions].includes(identifier as Identifiers)) {
-            payload.embeds = [
-                Util.createEmbed("error", `${identifier === Identifiers.PreconditionClientPermissions ? "I am" : "You are"} missing the following permissions to run this command:\n\`\`\`diff\n${missingPerms.map(x => `- ${x}`).join("\n")}\`\`\``, true)
-            ];
-        }
-        if (!message.channel.isDMBased() && !message.channel.permissionsFor(message.guild!.members.me!).has("EmbedLinks")) {
-            payload.content = (payload.embeds![0] as APIEmbed).description;
-            payload.embeds = [];
-        }
+    public override async run(error: UserError, { message }: MessageCommandDeniedPayload): Promise<void> {
+        const embed = createDeniedEmbed(error);
+        if (!embed || !message.inGuild()) return;
 
-        if (!message.channel.isSendable()) return;
+        const requester = await this.container.client.databases.guild.fetchGuildRequester(message.guildId);
+        const ctx = new VentiMessageContext(message);
+        ctx.transient = requester.channel === message.channelId;
 
-        const msg = await message.channel.send({
-            ...payload,
-            allowedMentions: { users: [message.author.id], roles: [] }
-        });
-        // eslint-disable-next-line unicorn/no-await-expression-member
-        if ((await this.container.client.databases.guild.fetchGuildRequester(message.guildId!)).channel === message.channelId) {
-            setTimeout(async () => {
-                if (msg.deletable) await msg.delete();
-            }, 5_000);
-        }
+        const canEmbed = message.channel.permissionsFor(message.client.user)?.has("EmbedLinks");
+        await ctx.send(canEmbed ? { embeds: [embed] } : { content: embed.data.description!, allowedMentions: { parse: [] } });
     }
 }

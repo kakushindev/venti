@@ -3,6 +3,7 @@ import type { MessageCommand, MessageCommandContext } from "@sapphire/framework"
 import { Events, Listener } from "@sapphire/framework";
 import type { Message } from "discord.js";
 import { prefix } from "../../config.js";
+import { EmbedPlayer } from "../../utils/EmbedPlayer.js";
 
 @ApplyOptions<Listener.Options>({
     event: "messageCreate"
@@ -13,40 +14,27 @@ export class MessageCreateListener extends Listener {
     }
 
     public async run(message: Message): Promise<any> {
-        const data = await this.container.client.prisma.guilds.findFirst({
-            select: {
-                requester_channel: true,
-                requester_message: true,
-                prefix: true
-            },
-            where: {
-                id: message.guildId!,
-                requester_channel: message.channelId
-            }
-        });
-        if (data) {
-            const requesterMessage = await message.channel.messages.fetch(data.requester_message!).catch(() => null);
-            if (requesterMessage) {
-                if (
-                    ((message.author.bot && message.author.id !== this.container.client.user?.id) || !message.author.bot) &&
-                    message.deletable
-                ) await message.delete().catch(() => null);
-                if ((!message.content.startsWith(data.prefix ?? prefix) && !message.content.startsWith(prefix)) && !message.author.bot) {
-                    const command = this.container.stores.get("commands").get("play") as MessageCommand;
-                    const preconditionsResult = await command.preconditions.messageRun(message, command, { message, command });
-                    const context: MessageCommandContext = {
-                        commandName: "play",
-                        commandPrefix: prefix,
-                        prefix
-                    };
-                    if (preconditionsResult.isErr()) {
-                        return message.client.emit(Events.MessageCommandDenied, preconditionsResult.unwrapErr(), { context, command, message, parameters: message.content });
-                    }
-                    return command.messageRun(message, await command.messagePreParse(message, message.content, context), context);
-                }
-            }
-        }
+        if (!message.inGuild() || message.author.id === message.client.user.id) return null;
 
-        return null;
+        const data = await this.container.client.prisma.orm.public.guilds.where({ id: message.guildId, requester_channel: message.channelId }).first();
+        if (!data) return null;
+
+        const requester = await EmbedPlayer.resolveRequesterChannel(message.guild, { channel: data.requester_channel, message: data.requester_message });
+        if (!requester.message) return null;
+
+        if (message.deletable) await message.delete().catch(() => null);
+        if (message.author.bot || message.content.startsWith(data.prefix ?? prefix) || message.content.startsWith(prefix)) return null;
+
+        const command = this.container.stores.get("commands").get("play") as MessageCommand;
+        const preconditionsResult = await command.preconditions.messageRun(message, command, { message, command });
+        const context: MessageCommandContext = {
+            commandName: "play",
+            commandPrefix: prefix,
+            prefix
+        };
+        if (preconditionsResult.isErr()) {
+            return message.client.emit(Events.MessageCommandDenied, preconditionsResult.unwrapErr(), { context, command, message, parameters: message.content });
+        }
+        return command.messageRun(message, await command.messagePreParse(message, message.content, context), context);
     }
 }

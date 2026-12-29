@@ -1,35 +1,17 @@
+import type { CommandContext } from "@kakushin/command-context";
+import { ContextPrecondition } from "@kakushin/command-context";
 import { ApplyOptions } from "@sapphire/decorators";
-import type { PreconditionOptions, PreconditionResult } from "@sapphire/framework";
-import { Precondition } from "@sapphire/framework";
-import type { ChatInputCommandInteraction, Message } from "discord.js";
-import { CommandContext } from "../structures/CommandContext.js";
+import type { Precondition } from "@sapphire/framework";
 import { EmbedPlayer } from "../utils/EmbedPlayer.js";
 
-@ApplyOptions<PreconditionOptions>({
+@ApplyOptions<Precondition.Options>({
     name: "isInsideRequester"
 })
-export class isInsideRequester extends Precondition {
-    public chatInputRun(interaction: ChatInputCommandInteraction<"cached">): PreconditionResult {
-        return this.precondition(new CommandContext(interaction));
-    }
-
-    public messageRun(message: Message): PreconditionResult {
-        return this.precondition(new CommandContext(message));
-    }
-
-    private async precondition(ctx: CommandContext): Promise<any> {
-        const dispatcher = this.container.client.shoukaku.queue.get(ctx.context.guildId!);
-        let requester: Awaited<ReturnType<typeof EmbedPlayer["resolveRequesterChannel"]>> | undefined;
-        if (dispatcher?.embedPlayer?.textChannel?.id === ctx.context.channelId) {
-            return this.error({ message: "You can't use that command here" });
-        }
-        const data = await this.container.client.databases.guild.fetchGuildRequester(ctx.context.guildId!);
-        if (data.channel !== null && data.message !== null) {
-            requester = await EmbedPlayer.resolveRequesterChannel(ctx.context.guild!, data);
-            if (requester.channel?.id === ctx.context.channelId) {
-                return this.error({ message: "You can't use that command here" });
-            }
-        }
-        return this.ok();
+export class isInsideRequester extends ContextPrecondition {
+    public override async contextRun(ctx: CommandContext): Precondition.AsyncResult {
+        const data = await ctx.client.databases.guild.fetchGuildRequester(ctx.guildId!);
+        if (data.channel !== ctx.channelId) return this.ok();
+        const requester = await EmbedPlayer.resolveRequesterChannel(ctx.guild!, data);
+        return requester.channel ? this.error({ message: "This channel is only for song requests, please use that command elsewhere." }) : this.ok();
     }
 }

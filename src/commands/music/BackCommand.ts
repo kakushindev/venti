@@ -1,58 +1,32 @@
 import { ApplyOptions } from "@sapphire/decorators";
-import type { ApplicationCommandRegistry, Args } from "@sapphire/framework";
-import { Command, RegisterBehavior } from "@sapphire/framework";
-import type { ChatInputCommandInteraction, Message } from "discord.js";
-import { devGuilds, isDev } from "../../config.js";
-import { CommandContext } from "../../structures/CommandContext.js";
+import type { Command } from "@sapphire/framework";
+import type { VentiContext } from "../../structures/CommandContext.js";
+import type { Dispatcher } from "../../structures/Dispatcher.js";
+import type { Track } from "../../structures/Track.js";
+import { PlayerCommand } from "../../structures/VentiCommand.js";
 import { Util } from "../../utils/Util.js";
 
 @ApplyOptions<Command.Options>({
     aliases: [],
     name: "back",
-    description: "Play previous track",
+    description: "Go back to the previous song",
     preconditions: ["isPlayerPlaying", "memberInVoice", "memberVoiceJoinable", "memberInSameVoice"],
     requiredClientPermissions: ["EmbedLinks"]
 })
-export class SkipCommand extends Command {
-    public override registerApplicationCommands(registry: ApplicationCommandRegistry): void {
-        registry.registerChatInputCommand({
-            name: this.name,
-            description: this.description
-        }, {
-            registerCommandIfMissing: true,
-            guildIds: isDev ? devGuilds : [],
-            behaviorWhenNotIdentical: RegisterBehavior.Overwrite
-        });
-    }
-
-    public async chatInputRun(interaction: ChatInputCommandInteraction<"cached">): Promise<any> {
-        return this.run(new CommandContext(interaction));
-    }
-
-    public async messageRun(message: Message, args: Args): Promise<any> {
-        return this.run(new CommandContext(message, args));
-    }
-
-    public async run(ctx: CommandContext): Promise<any> {
-        const dispatcher = this.container.client.shoukaku.queue.get(ctx.context.guildId!)!;
-        if (dispatcher.embedPlayer?.textChannel?.id === ctx.context.channelId) ctx.isInsideRequesterChannel = true;
-
-        const previous = dispatcher.queue.previousTrack;
-        if (previous === undefined) {
+export class BackCommand extends PlayerCommand {
+    public override async playerRun(ctx: VentiContext, dispatcher: Dispatcher): Promise<any> {
+        const previous = dispatcher.queue.previousTrack as Track | undefined;
+        if (!previous) {
             return ctx.send({
-                embeds: [
-                    Util.createEmbed("error", "There is no previous track", true)
-                ]
+                embeds: [Util.createEmbed("error", "There is no previous song to go back to yet.", true)]
             });
         }
 
         await ctx.send({
-            embeds: [
-                Util.createEmbed("success", `Skipped back to \`${dispatcher.queue.previousTrack.displayTitle}\``, true)
-            ]
+            embeds: [Util.createEmbed("success", `⏮ **|** Going back to ${previous.displayLink}. An encore, then!`)]
         });
 
-        dispatcher.queue.splice(1, 0, dispatcher.queue.previousTrack);
+        dispatcher.queue.splice(1, 0, previous);
         return dispatcher.player?.stopTrack();
     }
 }

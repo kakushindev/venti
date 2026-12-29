@@ -1,91 +1,61 @@
 import { ApplyOptions } from "@sapphire/decorators";
-import type { ApplicationCommandRegistry, Args } from "@sapphire/framework";
-import { Command, RegisterBehavior } from "@sapphire/framework";
+import type { Command } from "@sapphire/framework";
+import type { ApplicationCommandOptionData } from "discord.js";
 import { ApplicationCommandOptionType } from "discord.js";
-import type { ChatInputCommandInteraction, Message } from "discord.js";
-import { devGuilds, isDev } from "../../config.js";
-import { CommandContext } from "../../structures/CommandContext.js";
+import type { VentiContext } from "../../structures/CommandContext.js";
+import { VentiMessageContext } from "../../structures/CommandContext.js";
+import type { Dispatcher } from "../../structures/Dispatcher.js";
+import { PlayerCommand } from "../../structures/VentiCommand.js";
 import { Util } from "../../utils/Util.js";
+
+const durationPattern = /^[0-5]?\d(?::[0-5]\d){1,2}$/u;
 
 @ApplyOptions<Command.Options>({
     aliases: [],
     name: "seek",
-    description: "Seeks a song by the provided time",
+    description: "Jump to a specific time in the current song",
     detailedDescription: {
         usage: "{prefix}seek [mm:ss]"
     },
     preconditions: ["isPlayerPlaying", "memberInVoice", "memberVoiceJoinable", "memberInSameVoice"],
     requiredClientPermissions: ["EmbedLinks"]
 })
-export class SeekCommand extends Command {
-    public override registerApplicationCommands(registry: ApplicationCommandRegistry): void {
-        registry.registerChatInputCommand({
-            name: this.name,
-            description: this.description,
-            options: [
-                {
-                    name: "time",
-                    description: "Time used for seeking",
-                    type: ApplicationCommandOptionType.String,
-                    required: true
-                }
-            ]
-        }, {
-            registerCommandIfMissing: true,
-            guildIds: isDev ? devGuilds : [],
-            behaviorWhenNotIdentical: RegisterBehavior.Overwrite
-        });
-    }
+export class SeekCommand extends PlayerCommand {
+    protected override readonly slashOptions: ApplicationCommandOptionData[] = [
+        {
+            name: "time",
+            description: "Time to jump to, for example 2:11",
+            type: ApplicationCommandOptionType.String,
+            required: true
+        }
+    ];
 
-    public async chatInputRun(interaction: ChatInputCommandInteraction<"cached">): Promise<any> {
-        return this.run(new CommandContext(interaction));
-    }
-
-    public async messageRun(message: Message, args: Args): Promise<any> {
-        return this.run(new CommandContext(message, args));
-    }
-
-    public async run(ctx: CommandContext): Promise<any> {
-        const dispatcher = this.container.client.shoukaku.queue.get(ctx.context.guildId!);
-        if (dispatcher?.embedPlayer?.textChannel?.id === ctx.context.channelId) ctx.isInsideRequesterChannel = true;
-
-        const durationArgs = ctx.isMessageCommand() ? await ctx.args?.pickResult("string") : undefined;
-        const duration = durationArgs?.unwrapOr(null) ?? ctx.options?.getString("duration", true);
-        // eslint-disable-next-line prefer-named-capture-group
-        const durationPattern = /^[0-5]?\d(:[0-5]\d){1,2}$/u;
+    public override async playerRun(ctx: VentiContext, dispatcher: Dispatcher): Promise<any> {
+        const duration = ctx instanceof VentiMessageContext ? (await ctx.args!.pickResult("string")).unwrapOr(null) : ctx.options.getString("time", true);
 
         if (!duration || !durationPattern.test(duration)) {
             return ctx.send({
-                embeds: [
-                    Util.createEmbed("error", "Invalid time format provided, example: `2:11`", true)
-                ]
+                embeds: [Util.createEmbed("error", "I can't read that time. Write it as `mm:ss` or `hh:mm:ss`, for example `2:11`.", true)]
             });
         }
 
-        const parsedDuration = Util.durationToMS(duration);
-
-        if (!dispatcher!.queue.currentTrack!.track.info.isSeekable) {
+        const { info, displayDuration, displayLink } = dispatcher.queue.currentTrack!;
+        if (!info.isSeekable) {
             return ctx.send({
-                embeds: [
-                    Util.createEmbed("error", "This track can't be seeked", true)
-                ]
+                embeds: [Util.createEmbed("error", `I can't jump around in ${displayLink}, this one only flows forward.`, true)]
             });
         }
 
-        if (parsedDuration > dispatcher!.queue.currentTrack!.track.info.length) {
+        const position = Util.durationToMS(duration);
+        if (position > info.length) {
             return ctx.send({
-                embeds: [
-                    Util.createEmbed("error", "You cannot seek beyond the track length", true)
-                ]
+                embeds: [Util.createEmbed("error", `${displayLink} is only \`${displayDuration}\` long, so I can't jump to \`${duration}\`.`, true)]
             });
         }
 
-        await dispatcher?.player?.seekTo(parsedDuration);
-
+        await dispatcher.player?.seekTo(position);
         return ctx.send({
-            embeds: [
-                Util.createEmbed("success", `⏩ **|** Track seeked to \`${duration}\``)
-            ]
+            embeds: [Util.createEmbed("success", `⏩ **|** Jumped to \`${duration}\` of \`${displayDuration}\`. Riding the wind is so much faster!`)]
         });
     }
 }

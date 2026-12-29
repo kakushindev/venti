@@ -1,22 +1,13 @@
+import type { CommandContext } from "@kakushin/command-context";
+import { ContextPrecondition } from "@kakushin/command-context";
 import { ApplyOptions } from "@sapphire/decorators";
-import type { PreconditionOptions, PreconditionResult } from "@sapphire/framework";
-import { Precondition } from "@sapphire/framework";
-import type { ChatInputCommandInteraction, GuildMember, Message } from "discord.js";
-import { CommandContext } from "../structures/CommandContext.js";
+import type { Precondition } from "@sapphire/framework";
 
-@ApplyOptions<PreconditionOptions>({
+@ApplyOptions<Precondition.Options>({
     name: "memberInVoice"
 })
-export class memberInVoice extends Precondition {
-    public chatInputRun(interaction: ChatInputCommandInteraction<"cached">): PreconditionResult {
-        return this.precondition(new CommandContext(interaction));
-    }
-
-    public messageRun(message: Message): PreconditionResult {
-        return this.precondition(new CommandContext(message));
-    }
-
-    private precondition(ctx: CommandContext): PreconditionResult {
-        return (ctx.context.member as GuildMember).voice.channelId ? this.ok() : this.error({ message: "Please connect to a voice channel" });
+export class memberInVoice extends ContextPrecondition {
+    public override contextRun(ctx: CommandContext): Precondition.Result {
+        return ctx.member?.voice.channelId ? this.ok() : this.error({ message: "Join a voice channel first, I can't sing to an empty tavern!" });
     }
 }

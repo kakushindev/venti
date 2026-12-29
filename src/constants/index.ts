@@ -16,10 +16,10 @@ for (const object of [...Object.entries(Emojis), ...Object.entries(Images)]) {
 }
 
 declare global {
+    // oxlint-disable-next-line typescript/no-namespace -- the only way to extend the types of Node.js
     namespace NodeJS {
-        // eslint-disable-next-line typescript/consistent-type-definitions
         interface ProcessEnv {
-            NODE_ENV: "development" | "production";
+            NODE_ENV: "DEVELOPMENT" | "PRODUCTION";
             DISCORD_TOKEN: string;
             LAVALINK_PASSWORD: string;
             LAVALINK_HOST: string;

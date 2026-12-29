@@ -1,5 +1,7 @@
-onlyBuiltDependencies:
-  - '@prisma/client'
-  - '@prisma/engines'
-  - prisma
-  - unrs-resolver
+allowBuilds:
+  # Only used by the Prisma CLI, and its binary comes from an optional dependency
+  esbuild: false
+minimumReleaseAgeExclude:
+  - '@kakushin/command-context@2.0.0'
+  - '@kakushin/pino-logger@2.0.0'
+minimumReleaseAgeStrict: true

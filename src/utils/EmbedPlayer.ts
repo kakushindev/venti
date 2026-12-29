@@ -1,110 +1,129 @@
-import type { EmbedBuilder } from "@discordjs/builders";
-import type { Guild, Message, TextChannel } from "discord.js";
-import get from "got";
-import type { Venti } from "src/structures/Venti.js";
+import type { EmbedBuilder, Guild, Message, TextChannel } from "discord.js";
 import { prefix as defaultPrefix } from "../config.js";
 import { Images } from "../constants/index.js";
 import type { Dispatcher } from "../structures/Dispatcher.js";
 import { LoopType } from "../structures/Dispatcher.js";
+import type { Track } from "../structures/Track.js";
+import type { Venti } from "../structures/Venti.js";
+import { fetchMessage, isUnknown } from "./Messages.js";
 import { Util } from "./Util.js";
+
+const QUEUE_LIST_TRACKS = 10;
+// Message content is limited to 2000 characters, the rest is left for the header.
+const QUEUE_LIST_LENGTH = 1_800;
 
 export class EmbedPlayer {
     public readonly client!: Venti;
     public readonly guild!: Guild;
-    public message!: Message | undefined;
-    public textChannel!: TextChannel | undefined;
+    public message: Message | undefined;
+    public textChannel: TextChannel | undefined;
+
     public constructor(public dispatcher: Dispatcher) {
         Object.defineProperty(this, "client", { value: dispatcher.client });
         Object.defineProperty(this, "guild", { value: dispatcher.guild });
     }
 
-    public async fetch(force = false): Promise<EmbedPlayer | undefined> {
-        if (this.textChannel && this.message && !force) return this;
+    public async fetch(): Promise<void> {
         const data = await this.client.databases.guild.fetchGuildRequester(this.guild.id);
         const requester = await EmbedPlayer.resolveRequesterChannel(this.guild, data);
-        if (!requester.channel) return undefined;
         this.textChannel = requester.channel;
-        if (requester.message) {
-            this.message = requester.message;
-        } else {
-            this.textChannel = undefined;
-            this.message = undefined;
-        }
-        return this;
+        this.message = requester.message;
     }
 
-    public async update(): Promise<any> {
-        const loopModes = {
-            [LoopType.ONE]: "track",
-            [LoopType.ALL]: "queue",
-            [LoopType.NONE]: "off"
-        };
-        if (!this.textChannel || !this.message) return;
-        if (this.message.editable && this.dispatcher.player) {
-            if (this.dispatcher.queue.length > 0) {
-                // eslint-disable-next-line no-param-reassign, no-useless-assignment
-                const list = Util.chunk(this.dispatcher.queue.queued.map((x, i) => `${++i}. ${x.info.author} - ${x.displayTitle} [${x.info.isStream ? "LIVE" : Util.readableTime(x.info.length)}] ~ <@${x.requester}>`), 10);
-                const currentSong = this.dispatcher.queue[0];
-                const image = currentSong.displayThumbnail
-                    ? await get(currentSong.displayThumbnail).then(() => currentSong.displayThumbnail).catch(() => Images.DEFAULT_BANNER)
-                    : Images.DEFAULT_BANNER;
-                const embed = Util.createEmbed("info")
-                    .setTitle(`${`**${currentSong.info.title}`.slice(0, 254)}**`)
-                    .setURL(currentSong.info.uri ?? null)
-                    .setDescription(`Requested by: <@${currentSong.requester}>`)
-                    .setImage(image)
-                    .setFooter({ text: `${this.dispatcher.queue.queueSize} songs in queue | Volume: ${(this.dispatcher.player.filters.volume ?? 1) * 100}% ${this.dispatcher.loopState === LoopType.NONE ? "" : `| Loop: ${loopModes[this.dispatcher.loopState]}`} ${this.dispatcher.player.paused ? "| Song paused" : ""}` });
-                await this.message.edit({
+    public async update(): Promise<void> {
+        const { message, dispatcher } = this;
+        if (!message?.editable || !dispatcher.player) return;
+        try {
+            if (dispatcher.queue.length > 0) {
+                await message.edit({
                     allowedMentions: { parse: [] },
-                    embeds: [embed],
-                    content: `**__Queue list:__**${list.length > 1 ? `\n\nAnd **${this.dispatcher.queue.queueSize - list[0].length}** more...` : ""}\n${list.length > 0 ? list[0].reverse().join("\n") : "Join a voice channel and queue songs by name or url in here."}`
+                    embeds: [this.generatePlayingEmbed(dispatcher.queue[0], dispatcher.player)],
+                    content: EmbedPlayer.generateQueueList(dispatcher.queue.queued)
                 });
             } else {
-                const data = await this.client.prisma.guilds.findFirst({
-                    select: {
-                        prefix: true
-                    },
-                    where: {
-                        id: this.guild.id
-                    }
-                });
-                await this.message.edit({
+                const data = await this.client.databases.guild.get(this.guild.id);
+                await message.edit({
                     allowedMentions: { parse: [] },
-                    embeds: [EmbedPlayer.generateDefaultEmbed(this.guild, data?.prefix ?? defaultPrefix)],
-                    content: " "
+                    embeds: [EmbedPlayer.generateDefaultEmbed(this.guild, data.prefix ?? defaultPrefix)],
+                    content: ""
                 });
             }
+        } catch (error) {
+            if (!isUnknown(error)) {
+                this.client.logger.error(error);
+                return;
+            }
+            // Someone deleted the player, go back to regular messages.
+            this.message = undefined;
+            this.textChannel = undefined;
+            await this.client.databases.guild.clearGuildRequester(this.guild.id).catch((error_: unknown) => this.client.logger.error(error_));
         }
     }
 
+    /**
+     * Checks with Discord that the requester channel and its player still exist.
+     * The setting is removed only when one of them is confirmed to be gone. When Discord can't tell,
+     * for example during an outage, nothing is returned but the setting is kept.
+     */
     public static async resolveRequesterChannel(
-        guild: Guild, data: { channel: string | null | undefined; message: string | null | undefined; }
-    ): Promise<{ channel: TextChannel | undefined; message: Message | undefined; }> {
-        if (!data.channel || !data.message) return { channel: undefined, message: undefined };
-        const channel = await guild.channels.fetch(data.channel).catch(() => null);
-        if (!channel?.isTextBased()) {
-            await guild.client.prisma.guilds.update({
-                where: { id: guild.id },
-                data: { requester_channel: null, requester_message: null }
-            });
-            return { channel: undefined, message: undefined };
+        guild: Guild,
+        data: { channel: string | null | undefined; message: string | null | undefined }
+    ): Promise<{ channel: TextChannel; message: Message } | { channel: undefined; message: undefined }> {
+        const none = { channel: undefined, message: undefined };
+        if (!data.channel || !data.message) return none;
+        try {
+            const channel = await guild.channels.fetch(data.channel);
+            const message = channel?.isTextBased() ? await fetchMessage(channel, data.message) : null;
+            if (message) return { channel: channel as TextChannel, message };
+        } catch (error) {
+            if (!isUnknown(error)) {
+                guild.client.logger.error(error);
+                return none;
+            }
         }
-        const message = await channel.messages.fetch(data.message).catch(() => null);
-        if (!message) {
-            await guild.client.prisma.guilds.update({
-                where: { id: guild.id },
-                data: { requester_channel: null, requester_message: null }
-            });
-            return { channel: undefined, message: undefined };
-        }
-        return { channel: channel as TextChannel, message };
+        await guild.client.databases.guild.clearGuildRequester(guild.id);
+        return none;
     }
 
     public static generateDefaultEmbed(guild: Guild, prefix: string): EmbedBuilder {
         return Util.createEmbed("info")
-            .setAuthor({ name: "No song playing currently", iconURL: guild.iconURL({ size: 4_096 })! })
+            .setAuthor({ name: "The stage is quiet...", iconURL: guild.iconURL() ?? undefined })
+            .setTitle("🍃 What shall I play for you?")
+            .setDescription("Join a voice channel, then send a song name or a link here. I already know every song in Teyvat, so don't hold back!")
             .setImage(Images.DEFAULT_BANNER)
-            .setDescription("Join a voice channel and queue songs by name or url in here.")
-            .setFooter({ text: `Prefix for this server is: ${prefix}` });
+            .setFooter({ text: `Prefix in this server: ${prefix}` });
+    }
+
+    /** Lists the upcoming tracks from last to first, so the next one is right above the player. */
+    public static generateQueueList(tracks: Track[]): string {
+        if (tracks.length === 0) return "**🎼 Up next**\nNothing yet. Send a song name or a link here to add one!";
+        const lines: string[] = [];
+        let length = 0;
+        for (const [i, track] of tracks.slice(0, QUEUE_LIST_TRACKS).entries()) {
+            const line = `${i + 1}. ${Util.fieldValue(track.info.author)} - ${track.displayTitle} [${track.displayDuration}] ~ <@${track.requester}>`;
+            length += line.length + 1;
+            if (length > QUEUE_LIST_LENGTH) break;
+            lines.unshift(line);
+        }
+        const hidden = tracks.length - lines.length;
+        if (hidden > 0) lines.unshift(`And **${hidden}** more...`);
+        return `**🎼 Up next**\n${lines.join("\n")}`;
+    }
+
+    private generatePlayingEmbed(track: Track, player: NonNullable<Dispatcher["player"]>): EmbedBuilder {
+        // Not a module constant: this file and Dispatcher import each other, so LoopType is not ready at load time.
+        const loopModes = {
+            [LoopType.ONE]: "🔂 Looping this song",
+            [LoopType.ALL]: "🔁 Looping the queue",
+            [LoopType.NONE]: null
+        };
+        const status = [`📜 ${this.dispatcher.queue.queueSize} in queue`, `🔊 ${player.volume}%`, loopModes[this.dispatcher.loopState]].filter(Boolean);
+        return Util.createEmbed("info")
+            .setAuthor({ name: player.paused ? "⏸ Paused" : "🎶 Now playing" })
+            .setTitle(track.info.title.slice(0, 256) || "Unknown")
+            .setURL(track.info.uri ?? null)
+            .addFields(...track.displayFields, track.requesterField)
+            .setImage(track.displayThumbnail)
+            .setFooter({ text: status.join(" • ") });
     }
 }

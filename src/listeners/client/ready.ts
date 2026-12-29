@@ -1,10 +1,10 @@
 import { ApplyOptions } from "@sapphire/decorators";
-import { Listener } from "@sapphire/framework";
+import { Events, Listener } from "@sapphire/framework";
 import type { Venti } from "../../structures/Venti.js";
 
 @ApplyOptions<Listener.Options>({
     once: true,
-    event: "ready"
+    event: Events.ClientReady
 })
 export class ReadyListener extends Listener {
     public constructor(context: Listener.LoaderContext, options: Listener.Options) {

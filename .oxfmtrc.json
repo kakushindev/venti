@@ -1,0 +1,28 @@
+{
+	"$schema": "./node_modules/oxfmt/configuration_schema.json",
+	"printWidth": 180,
+	"tabWidth": 4,
+	"useTabs": false,
+	"singleQuote": false,
+	"semi": true,
+	"trailingComma": "none",
+	"arrowParens": "avoid",
+	"quoteProps": "as-needed",
+	"endOfLine": "lf",
+	"sortPackageJson": false,
+	"sortImports": false,
+	"ignorePatterns": [
+		"dist/",
+		"src/prisma/"
+	],
+	"overrides": [
+		{
+			"files": [
+				"**/*.json"
+			],
+			"options": {
+				"useTabs": true
+			}
+		}
+	]
+}

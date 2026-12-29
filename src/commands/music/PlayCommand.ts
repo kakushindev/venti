@@ -1,179 +1,143 @@
 import { ApplyOptions } from "@sapphire/decorators";
-import type { ApplicationCommandRegistry, Args } from "@sapphire/framework";
-import { Command, RegisterBehavior } from "@sapphire/framework";
-import type { GuildMember, Message, TextChannel, VoiceChannel } from "discord.js";
-import { ApplicationCommandOptionType, ChatInputCommandInteraction, escapeMarkdown } from "discord.js";
-import type { Track as ShoukakuTrack } from "shoukaku";
+import type { Command } from "@sapphire/framework";
+import type { APIEmbedField, ApplicationCommandOptionData, EmbedBuilder, TextChannel, VoiceChannel } from "discord.js";
+import { ApplicationCommandOptionType, escapeMarkdown, inlineCode, MessageFlags } from "discord.js";
+import type { LavalinkResponse } from "shoukaku";
 import { LoadType } from "shoukaku";
-import { devGuilds, isDev } from "../../config.js";
-import { CommandContext } from "../../structures/CommandContext.js";
+import type { VentiContext } from "../../structures/CommandContext.js";
+import { VentiMessageContext } from "../../structures/CommandContext.js";
+import type { Dispatcher } from "../../structures/Dispatcher.js";
 import { ShoukakuHandler } from "../../structures/ShoukakuHandler.js";
 import { Track } from "../../structures/Track.js";
+import { VentiCommand } from "../../structures/VentiCommand.js";
 import { EmbedPlayer } from "../../utils/EmbedPlayer.js";
 import { Util } from "../../utils/Util.js";
+
+type AddedTracks = Awaited<ReturnType<Dispatcher["addTracks"]>>;
 
 @ApplyOptions<Command.Options>({
     aliases: [],
     name: "play",
-    description: "Add a music to the queue",
+    description: "Add a song or a playlist to the queue",
     preconditions: ["isNodeAvailable", "memberInVoice", "memberVoiceJoinable", "memberInSameVoice"],
     requiredClientPermissions: ["EmbedLinks"]
 })
-export class PlayCommand extends Command {
-    public override registerApplicationCommands(registry: ApplicationCommandRegistry): void {
-        registry.registerChatInputCommand({
-            name: this.name,
-            description: this.description,
-            options: [
-                {
-                    name: "query",
-                    type: ApplicationCommandOptionType.String,
-                    description: "Music to play (the title or supported link)",
-                    required: true
-                }
-            ]
-        }, {
-            registerCommandIfMissing: true,
-            guildIds: isDev ? devGuilds : [],
-            behaviorWhenNotIdentical: RegisterBehavior.Overwrite
+export class PlayCommand extends VentiCommand {
+    protected override readonly slashOptions: ApplicationCommandOptionData[] = [
+        {
+            name: "query",
+            type: ApplicationCommandOptionType.String,
+            description: "Song name, or a link to a song or playlist",
+            required: true
+        }
+    ];
+
+    public override async contextRun(ctx: VentiContext): Promise<any> {
+        const { client } = this.container;
+        const data = await client.databases.guild.fetchGuildRequester(ctx.guildId!);
+        if (!(ctx instanceof VentiMessageContext)) {
+            await ctx.deferReply(data.channel === ctx.channelId ? { flags: MessageFlags.Ephemeral } : {});
+        }
+
+        const { channel: requester } = await EmbedPlayer.resolveRequesterChannel(ctx.guild!, data);
+        if (requester && requester.id !== ctx.channelId) {
+            return ctx.send({
+                embeds: [Util.createEmbed("error", `I only take song requests in ${requester.toString()}. Come find me there!`, true)]
+            });
+        }
+        ctx.transient = requester !== undefined;
+
+        const query = ctx instanceof VentiMessageContext ? (await ctx.args!.restResult("string")).unwrapOr(null) : ctx.options.getString("query", true);
+        if (!query) {
+            return ctx.send({
+                embeds: [Util.createEmbed("error", "What shall I play? Give me a song name or a link after the command.", true)]
+            });
+        }
+
+        const result = await ShoukakuHandler.restResolve(client.shoukaku.getIdealNode()!, query);
+        if ("error" in result || result.loadType === LoadType.ERROR) {
+            const reason = "error" in result ? result.error : result.data.message;
+            return ctx.send({
+                embeds: [Util.createEmbed("error", `I couldn't load that song: ${inlineCode(reason)}`, true)]
+            });
+        }
+
+        const toAdd = PlayCommand.getTracks(result).map(track => ({ track, requester: ctx.author.id }));
+        if (toAdd.length === 0) {
+            return ctx.send({
+                embeds: [Util.createEmbed("error", `I know a great many songs, but found none for **${escapeMarkdown(query.slice(0, 200))}**. Try another name or a link.`, true)]
+            });
+        }
+
+        const dispatcher = client.shoukaku.getDispatcher({
+            guild: ctx.guild!,
+            member: ctx.member!,
+            textChannel: ctx.channel as TextChannel,
+            voiceChannel: ctx.member!.voice.channel as VoiceChannel
         });
-    }
-
-    public async chatInputRun(interaction: ChatInputCommandInteraction<"cached">): Promise<any> {
-        return this.run(new CommandContext(interaction));
-    }
-
-    public async messageRun(message: Message, args: Args): Promise<any> {
-        return this.run(new CommandContext(message, args));
-    }
-
-    public async run(ctx: CommandContext): Promise<any> {
-        const data = await this.container.client.databases.guild.fetchGuildRequester(ctx.context.guildId!);
-        let requester: Awaited<ReturnType<typeof EmbedPlayer["resolveRequesterChannel"]>> | undefined;
-        if (data.channel && data.message) {
-            requester = await EmbedPlayer.resolveRequesterChannel(ctx.context.guild!, data);
-            if (requester.channel?.id !== ctx.context.channelId) {
-                return ctx.send({
-                    embeds: [
-                        Util.createEmbed("error", `This command is restricted to ${requester.channel!.toString()}`)
-                    ]
-                });
-            }
-            ctx.isInsideRequesterChannel = true;
-        }
-        if (ctx.context instanceof ChatInputCommandInteraction) await ctx.context.deferReply({ ephemeral: requester?.channel?.id === ctx.context.channel?.id });
-        const argsQuery = await ctx.args?.restResult("string");
-        if (argsQuery?.isErr() && !ctx.options) {
+        const response = await dispatcher.connect();
+        if (response.error) {
+            dispatcher.destroy();
             return ctx.send({
-                embeds: [
-                    Util.createEmbed("error", "Please provide a valid query", true)
-                ]
+                embeds: [Util.createEmbed("error", `I couldn't join your voice channel: ${inlineCode(response.error)}`, true)]
             });
         }
-        const query = argsQuery?.unwrapOr(null) ?? ctx.options?.getString("query", true);
-        const result = await ShoukakuHandler.restResolve(this.container.client.shoukaku.getIdealNode()!, query!, ShoukakuHandler.getProvider(query!));
-        if ("error" in result) {
-            return ctx.send({
-                embeds: [
-                    Util.createEmbed("error", `Error when searching track: \`${result.error}\``, true)
-                ]
-            });
-        }
-        if (result.loadType === LoadType.EMPTY) {
-            return ctx.send({
-                embeds: [
-                    Util.createEmbed("error", "Couldn't obtain any result matching the query", true)
-                ]
-            });
-        }
-        const dispatcher = this.container.client.shoukaku.getDispatcher({
-            guild: ctx.context.guild!,
-            member: ctx.context.member as GuildMember,
-            textChannel: ctx.context.channel as TextChannel,
-            voiceChannel: (ctx.context.member! as GuildMember).voice.channel as VoiceChannel
-        });
-        if (!dispatcher.player) {
-            const response = await dispatcher.connect();
-            if (response.error) {
-                return ctx.send({
-                    embeds: [
-                        Util.createEmbed("error", `Failed when trying to join your channel: \`${response.error}\``, true)
-                    ]
-                });
-            }
-        }
 
-        const toAdd: {
-            track: ShoukakuTrack;
-            requester: string;
-        }[] = [];
-
-        switch (result.loadType) {
-            case LoadType.PLAYLIST: {
-                toAdd.push(...result.data.tracks.map(x => ({
-                    track: x,
-                    requester: ctx.author.id
-                })));
-                break;
-            }
-
-            case LoadType.TRACK:
-            case LoadType.SEARCH: {
-                toAdd.push({
-                    track: Array.isArray(result.data) ? result.data[0] : result.data,
-                    requester: ctx.author.id
-                });
-                break;
-            }
-
-            default: {
-                return ctx.send({
-                    embeds: [
-                        Util.createEmbed("error", "An unknown error occurred", true)
-                    ]
-                });
-            }
-        }
-
-        const added = await dispatcher.addTracks(
-            toAdd
-        );
+        const added = await dispatcher.addTracks(toAdd);
         if (!dispatcher.player?.track && added.success.length > 0) {
             await dispatcher.player?.playTrack({ track: { encoded: dispatcher.queue[0].base64 } });
         }
         await dispatcher.embedPlayer?.update();
-        const sendTrackAdded = async (): Promise<void> => {
-            await ctx.send({
-                embeds: [
-                    Util.createEmbed(
-                        "success",
-                        `Added ${result.loadType === LoadType.PLAYLIST ? `**${result.data.info.name || "Unknown Playlist"}** (${added.success.length} tracks)` : `\`${escapeMarkdown(toAdd[0].track.info.title)}\``} to the queue`,
-                        true
-                    ).setThumbnail(result.loadType === LoadType.PLAYLIST ? " " : new Track(toAdd[0].track, ctx.author.id).displayThumbnail)
-                ]
-            });
-        };
 
-        if (added.success.length > 0) {
-            if (ctx.isCommand()) await sendTrackAdded();
-            if (!ctx.isCommand() && requester?.channel?.id !== ctx.context.channelId) {
-                await sendTrackAdded();
-            }
-            if (!ctx.isCommand() && requester?.channel?.id === ctx.context.channelId && result.loadType === LoadType.PLAYLIST) {
-                await sendTrackAdded();
-            }
+        const isPlaylist = result.loadType === LoadType.PLAYLIST;
+        const embeds: EmbedBuilder[] = [];
+        // A single song requested by message in the requester channel already shows up on the player.
+        if (added.success.length > 0 && (isPlaylist || !(ctx instanceof VentiMessageContext) || !ctx.transient)) {
+            const position = dispatcher.queue.length - added.success.length;
+            embeds.push(
+                isPlaylist
+                    ? PlayCommand.createPlaylistEmbed(result.data.info.name, added.success.length, position)
+                    : PlayCommand.createTrackEmbed(new Track(toAdd[0].track, ctx.author.id), position)
+            );
         }
-        if (added.overload.length > 0 || added.duplicate.length > 0) {
-            return ctx.send({
-                embeds: [
-                    Util.createEmbed(
-                        "error",
-                        `Over ${added.duplicate.length > 0 ? `\`${added.duplicate.length}\` duplicate tracks are skipped` : ""} ${added.overload.length > 0 ? `${added.duplicate.length > 0 ? "and" : ""} over \`${added.overload.length}\` tracks are skipped because exceeds max queue limit for this server (${added.queueLimit!} tracks)` : ""}`
-                    )
-                ]
-            });
-        }
+        if (added.overload.length > 0 || added.duplicate.length > 0) embeds.push(PlayCommand.createSkippedEmbed(added));
+        return embeds.length > 0 ? ctx.send({ embeds }) : null;
+    }
 
-        return null;
+    private static getTracks(result: LavalinkResponse): Track["track"][] {
+        switch (result.loadType) {
+            case LoadType.PLAYLIST:
+                return result.data.tracks;
+            case LoadType.TRACK:
+                return [result.data];
+            case LoadType.SEARCH:
+                return result.data.slice(0, 1);
+            default:
+                return [];
+        }
+    }
+
+    private static createTrackEmbed(track: Track, position: number): EmbedBuilder {
+        return Util.createEmbed("success", track.displayLink)
+            .setAuthor({ name: "🎵 Added to the queue" })
+            .setThumbnail(track.displayThumbnail)
+            .addFields(...track.displayFields, PlayCommand.createPositionField(position));
+    }
+
+    private static createPlaylistEmbed(name: string, size: number, position: number): EmbedBuilder {
+        return Util.createEmbed("success", `**${escapeMarkdown(name.slice(0, 200)) || "Unknown playlist"}**\nA whole songbook! I'd better warm up my voice.`)
+            .setAuthor({ name: "🎶 Playlist added to the queue" })
+            .addFields({ name: "🎼 Songs", value: String(size), inline: true }, PlayCommand.createPositionField(position));
+    }
+
+    private static createPositionField(position: number): APIEmbedField {
+        return { name: "📍 Position", value: position === 0 ? "Playing now" : `#${position}`, inline: true };
+    }
+
+    private static createSkippedEmbed({ duplicate, overload, queueLimit }: AddedTracks): EmbedBuilder {
+        const reasons: string[] = [];
+        if (duplicate.length > 0) reasons.push(`- **${duplicate.length}** already in the queue`);
+        if (overload.length > 0) reasons.push(`- **${overload.length}** over this server's limit of ${queueLimit!} songs`);
+        return Util.createEmbed("warn", `🍂 **|** I left some songs out:\n${reasons.join("\n")}`);
     }
 }
