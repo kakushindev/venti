@@ -15,6 +15,7 @@ import {
     TextInputBuilder,
     TextInputStyle
 } from "discord.js";
+import { hasMessageContent } from "../config.js";
 import { Images } from "../constants/index.js";
 import type { Dispatcher } from "../structures/Dispatcher.js";
 import { LoopType } from "../structures/Dispatcher.js";
@@ -25,6 +26,8 @@ import { Util } from "./Util.js";
 
 const QUEUE_LIST_TRACKS = 10;
 const MENU_OPTIONS = 25;
+/** How to request a song in the requester channel, continues a sentence. */
+export const requestHint = hasMessageContent ? "send a song name or a link here" : "press **➕ Add song** or use `/play`";
 // All texts of a message share a limit of 4000 characters, this leaves plenty for the current song.
 const QUEUE_LIST_LENGTH = 2_500;
 
@@ -74,9 +77,7 @@ export function createIdlePanel(guild: Guild, prefix: string): PlayerPanel {
     const container = new ContainerBuilder()
         .setAccentColor(Util.getColor("info"))
         .addTextDisplayComponents(
-            text(
-                "### 🍃 What shall I play for you?\nThe stage is quiet... Join a voice channel, then send a song name or a link here. I already know every song in Teyvat, so don't hold back!"
-            )
+            text(`### 🍃 What shall I play for you?\nThe stage is quiet... Join a voice channel, then ${requestHint}. I already know every song in Teyvat, so don't hold back!`)
         )
         .addMediaGalleryComponents(image(Images.DEFAULT_BANNER))
         .addSeparatorComponents(new SeparatorBuilder())
@@ -94,7 +95,7 @@ export function createIdlePanel(guild: Guild, prefix: string): PlayerPanel {
 }
 
 export function createQueueList(tracks: Track[]): string {
-    if (tracks.length === 0) return "**🎼 Up next**\nNothing yet. Send a song name or a link here to add one!";
+    if (tracks.length === 0) return `**🎼 Up next**\nNothing yet. To add a song, ${requestHint}!`;
     const lines: string[] = [];
     let length = 0;
     for (const [i, track] of tracks.slice(0, QUEUE_LIST_TRACKS).entries()) {

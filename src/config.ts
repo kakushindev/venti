@@ -5,6 +5,8 @@ export const devs: string[] = JSON.parse(process.env.CONFIG_DEVS || "[]") as str
 export const devGuilds = JSON.parse(process.env.CONFIG_DEV_GUILDS || "[]") as string[];
 export const isDev = process.env.NODE_ENV === "DEVELOPMENT";
 export const prefix = process.env.CONFIG_PREFIX;
+/** Whether Discord lets the bot read messages. Without it, only slash commands, the player and mentions work. */
+export const hasMessageContent = process.env.CONFIG_MESSAGE_CONTENT !== "false";
 export const deleteQueueTimeout = Number(process.env.CONFIG_DELETE_QUEUE_TIMEOUT) * 1_000;
 export const lavalinkRest: { host?: string; auth?: string } = JSON.parse(process.env.LAVALINK_REST || "{}") as { host?: string; auth?: string };
 export const lavalink = {

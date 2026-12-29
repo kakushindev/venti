@@ -26,6 +26,7 @@ declare global {
             LAVALINK_PORT: string;
             DATABASE_URL: string;
             CONFIG_PREFIX: string;
+            CONFIG_MESSAGE_CONTENT?: string;
             CONFIG_DEVS: string;
             CONFIG_EMBED_INFO_COLOR: string;
             CONFIG_DEFAULT_BANNER: string;

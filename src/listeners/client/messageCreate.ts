@@ -2,7 +2,7 @@ import { ApplyOptions } from "@sapphire/decorators";
 import type { MessageCommand, MessageCommandContext } from "@sapphire/framework";
 import { Events, Listener } from "@sapphire/framework";
 import type { Message } from "discord.js";
-import { prefix } from "../../config.js";
+import { hasMessageContent, prefix } from "../../config.js";
 import { EmbedPlayer } from "../../utils/EmbedPlayer.js";
 
 @ApplyOptions<Listener.Options>({
@@ -14,6 +14,8 @@ export class MessageCreateListener extends Listener {
     }
 
     public async run(message: Message): Promise<any> {
+        // Without its content, a request would be deleted but never played.
+        if (!hasMessageContent) return null;
         if (!message.inGuild() || message.author.id === message.client.user.id) return null;
 
         const data = await this.container.client.prisma.orm.public.guilds.where({ id: message.guildId, requester_channel: message.channelId }).first();
