@@ -6,7 +6,7 @@ This policy covers the Venti Discord bot run by [Kakushin](https://kakushin.dev)
 
 ## What Venti processes
 
-Venti reads messages in the servers it was added to, to find its commands. In a song request channel, which admins can set up, every message is treated as a song request and then deleted from the channel. Venti doesn't keep a copy of your messages. They are never sold or used to train AI models.
+Venti reads messages in the servers it was added to, to find its commands. In a song request channel, which admins can set up, every message is treated as a song request and then deleted from the channel. Venti doesn't keep a copy of your messages. They are never sold or used to train AI models. You can request songs with `/play` or the **Add song** button of the player instead, without writing a message.
 
 When you use a slash command, a button, a menu or a form, Discord also tells Venti who used it and where, so it can respond.
 
@@ -24,7 +24,7 @@ Your Discord account is not sent to these services. The player and other replies
 - **Server settings:** the server ID, the song request channel and its player message, and the prefix, DJ roles, volume and queue settings. They stay after Venti is removed from a server, so that they still work when it is added back.
 - **Favorites:** the songs you save, together with your user ID and the time you saved them, until you remove them.
 - **Queue:** the songs, who requested them and who voted to skip are only held in memory, and are gone when the player stops.
-- **Logs:** our music server logs searches and song links, without who made them. Error logs may contain Discord IDs and the reply that failed. They are only used to fix problems.
+- **Logs:** error logs may contain Discord IDs. They are only used to fix problems. Searches and the content of messages are not logged.
 
 ## Your choices
 
