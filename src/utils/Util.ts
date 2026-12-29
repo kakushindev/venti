@@ -1,11 +1,10 @@
 import { URL } from "url";
 import { Colors, EmbedBuilder, escapeMarkdown } from "discord.js";
-import type { ColorResolvable } from "discord.js";
 import prettyMilliseconds from "pretty-ms";
 import { embedInfoColor, Emojis } from "../constants/index.js";
 
 type hexColorsType = "error" | "info" | "success" | "warn";
-const hexColors: Record<hexColorsType, ColorResolvable> = {
+const hexColors: Record<hexColorsType, number> = {
     error: Colors.Red,
     info: Number.parseInt(embedInfoColor.replace("#", ""), 16),
     success: Colors.Green,
@@ -40,6 +39,10 @@ export class Util {
             compact: false,
             secondsDecimalDigits: 0
         });
+    }
+
+    public static getColor(type: hexColorsType): number {
+        return hexColors[type];
     }
 
     public static createEmbed(type: hexColorsType, message?: string, emoji = false): EmbedBuilder {

@@ -132,7 +132,7 @@ export class Dispatcher {
         }
         this.oldMusicMessage = null;
         this.oldVoiceStateUpdateMessage = null;
-        Object.assign(this, { queue: [] });
+        this.queue.length = 0;
         void this.embedPlayer?.update();
         this.client.shoukaku.queue.delete(this.guild.id);
     }
