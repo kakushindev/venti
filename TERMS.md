@@ -37,7 +37,7 @@ The [privacy policy](PRIVACY.md) explains which data Venti processes.
 
 ## Source code
 
-Venti's source code is available under the [AGPL-3.0](LICENSE). These terms cover the bot we run, not copies run by others.
+Venti's source code is available under [this license](LICENSE). These terms cover the bot we run, not copies run by others.
 
 ## Affiliation
 

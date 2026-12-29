@@ -4,8 +4,9 @@
 
 **A drunk music bot**
 
-[![GitHub](https://img.shields.io/github/license/kakushin/venti)](https://github.com/kakushin/venti/blob/main/LICENSE)
-[![GitHub version](https://badge.fury.io/gh/kakushin%2Fventi.svg)](https://badge.fury.io/gh/kakushin%2Fventi)
+[![License](https://img.shields.io/github/license/kakushindev/venti)](https://github.com/kakushindev/venti/blob/main/LICENSE)
+[![Version](https://img.shields.io/github/package-json/v/kakushindev/venti)](https://github.com/kakushindev/venti/blob/main/package.json)
+[![Build](https://github.com/kakushindev/venti/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/kakushindev/venti/actions/workflows/build.yml)
 
 </div>
 
