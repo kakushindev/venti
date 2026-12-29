@@ -35,6 +35,6 @@ export class SkipCommand extends PlayerCommand {
         await ctx.send({
             embeds: [Util.createEmbed("success", `⏭ **|** Skipped ${track.displayLink}. On to the next verse!`)]
         });
-        return dispatcher.player?.stopTrack();
+        return dispatcher.skip();
     }
 }

@@ -1,4 +1,5 @@
 import { clearTimeout, setTimeout } from "node:timers";
+import { setTimeout as sleep } from "node:timers/promises";
 import type { EmbedBuilder, Guild, Message, Snowflake, TextChannel, VoiceChannel, VoiceState } from "discord.js";
 import { codeBlock } from "discord.js";
 import type { Player, TrackEndEvent, TrackExceptionEvent, Track as ShoukakuTrack } from "shoukaku";
@@ -10,40 +11,16 @@ import { Util } from "../utils/Util.js";
 import { Track } from "./Track.js";
 import type { FilterName } from "./Filters.js";
 import { filterPresets } from "./Filters.js";
+import { LoopType, Queue } from "./Queue.js";
 import { ShoukakuHandler } from "./ShoukakuHandler.js";
 import type { Venti } from "./Venti.js";
+import type { VentiRest } from "./VentiRest.js";
 
 const nonEnum = { enumerable: false };
 const HISTORY_SIZE = 100;
-
-export enum LoopType {
-    NONE = 0,
-    ALL = 1,
-    ONE = 2
-}
-
-export class Queue extends Array<Track> {
-    public previousTrack!: Track;
-    public get currentTrack(): Track | undefined {
-        return this[0];
-    }
-
-    public get queueSize(): number {
-        return Math.max(0, this.length - 1);
-    }
-
-    public get queued(): Track[] {
-        return this.filter((x, i) => i !== 0);
-    }
-
-    /** Shuffles the upcoming tracks, the first one is playing and has to stay in place. */
-    public shuffle(): void {
-        for (let i = this.length - 1; i > 1; i--) {
-            const j = 1 + Math.floor(Math.random() * i);
-            [this[i], this[j]] = [this[j], this[i]];
-        }
-    }
-}
+/** Autoplay gives up after this many songs in a row failed to load. */
+const MAX_AUTOPLAY_FAILURES = 5;
+const MAX_RETRY_DELAY = 30_000;
 
 export class Dispatcher {
     public readonly guild!: Guild;
@@ -59,6 +36,14 @@ export class Dispatcher {
     public embedPlayer: EmbedPlayer | undefined;
     /** Identifiers of songs autoplay must not pick again. */
     private readonly history = new Set<string>();
+    /** Songs in a row that failed to load. */
+    private failures = 0;
+    /** Why the current song failed, Lavalink sends this right before the end event. */
+    private exception: string | null = null;
+    /** The song that already got its second try. */
+    private retried: Track | null = null;
+    /** Set while a failed song is being handled, nothing plays then. The song stays first in the queue meanwhile. */
+    private recovery: AbortController | null = null;
     private _lastMusicMessageID: Snowflake | null = null;
     private _lastExceptionMessageID: Snowflake | null = null;
     private _lastVoiceStateUpdateMessageID: Snowflake | null = null;
@@ -162,7 +147,102 @@ export class Dispatcher {
         if (this.history.size > HISTORY_SIZE) this.history.delete(this.history.values().next().value!);
     }
 
+    private async playCurrent(): Promise<void> {
+        await this.player?.playTrack({ track: { encoded: this.queue[0].base64 } });
+    }
+
+    /** Ends the current song, or the wait after a song that failed. */
+    public async skip(): Promise<void> {
+        if (!this.recovery) {
+            await this.player?.stopTrack();
+            return;
+        }
+        this.recovery.abort();
+        this.recovery = null;
+        await this.playNext("loadFailed");
+    }
+
+    private async playNext(reason: TrackEndEvent["reason"]): Promise<void> {
+        const failed = reason === "loadFailed" || reason === "cleanup";
+        const previous = this.queue[0];
+        this.queue.previousTrack = previous;
+        this.queue.shift();
+        if (this.loopState === LoopType.ALL && !failed) this.queue.push(previous);
+        // A song that was skipped must not come back.
+        if (this.loopState === LoopType.ONE && reason === "finished") this.queue.unshift(previous);
+        if (this.queue.length === 0 && this.autoplay && this.failures < MAX_AUTOPLAY_FAILURES) {
+            const next = await this.findSimilar(previous);
+            // Someone may have stopped the player or requested a song in the meantime.
+            if (this.client.shoukaku.queue.get(this.guild.id) !== this) return;
+            if (next && !this.queue.currentTrack) this.queue.push(next);
+        }
+        if (this.queue.length > 0) {
+            await this.playCurrent();
+            return;
+        }
+        if (!this.embedPlayer?.message) {
+            await this.announce(
+                Util.createEmbed("info", "That was the last song in the queue. Add another with `play`, and I'll sing on for the price of an apple!").setTitle(
+                    "🍃 The ballad has ended"
+                )
+            );
+        }
+        this.destroy();
+    }
+
+    /** Tries a song again when a new visitor ID may help. Otherwise waits longer after every failure before the next song. */
+    private async recover(exception: string): Promise<void> {
+        const recovery = new AbortController();
+        this.recovery = recovery;
+        const track = this.queue[0];
+        if (exception.includes("status code: 403") && this.retried !== track) {
+            this.retried = track;
+            const refreshed = await (this.player!.node.rest as VentiRest).refreshVisitorId();
+            if (recovery.signal.aborted) return;
+            if (refreshed) {
+                this.recovery = null;
+                await this.playCurrent();
+                return;
+            }
+        }
+
+        this.failures++;
+        const gaveUp = this.autoplay && this.failures >= MAX_AUTOPLAY_FAILURES;
+        const hasNext = this.queue.queueSize > 0 || (this.autoplay && !gaveUp);
+        const delay = hasNext ? Math.min(1_000 * 2 ** this.failures, MAX_RETRY_DELAY) : 0;
+        let hint = "";
+        if (hasNext) hint = `I'll try the next song in **${delay / 1_000} seconds**.`;
+        else if (gaveUp) hint = `That makes **${this.failures}** songs in a row, so autoplay ends here. Please try again later!`;
+        await this.announceException(exception, hint, hasNext ? Math.max(delay, 5_000) : 30_000);
+        if (delay > 0) await sleep(delay, undefined, { signal: recovery.signal }).catch(() => undefined);
+        if (recovery.signal.aborted) return;
+        this.recovery = null;
+        await this.playNext("loadFailed");
+    }
+
+    /** Replaces the previous error message. In the requester channel it also disappears after a while. */
+    private async announceException(exception: string, hint = "", expireAfter = 5_000): Promise<void> {
+        const track = this.queue.currentTrack;
+        // The stack traces are in the log of Lavalink.
+        const reason = exception
+            .split("\n")
+            .filter(x => x.trim() && !/^\s+at\s/.test(x))
+            .join("\n")
+            .slice(0, 1_000);
+        const message = await this.announce(
+            Util.createEmbed("error", `I couldn't play ${track ? track.displayLink : "this song"}, one of my strings snapped! ${hint}\n${codeBlock(reason)}`, true)
+        );
+        this.oldExceptionMessage = message?.id ?? null;
+        if (message && this.embedPlayer?.textChannel) {
+            setTimeout(() => {
+                if (this.oldExceptionMessage === message.id) this.oldExceptionMessage = null;
+            }, expireAfter);
+        }
+    }
+
     public destroy(): void {
+        this.recovery?.abort();
+        this.recovery = null;
         if (this.timeout) clearTimeout(this.timeout);
         this.timeout = null;
         if (this.player) {
@@ -192,50 +272,22 @@ export class Dispatcher {
             this.oldMusicMessage = message?.id ?? null;
         });
         player.on("end", async (data: TrackEndEvent) => {
-            if (data.reason === "replaced") return;
-            this.queue.previousTrack = this.queue[0];
-            this.queue.shift();
-            if (["loadFailed", "cleanup"].includes(data.reason) && this.queue.length > 0) {
-                await player.playTrack({ track: { encoded: this.queue[0].base64 } });
+            // The queue is already empty when the player was stopped.
+            if (data.reason === "replaced" || this.client.shoukaku.queue.get(this.guild.id) !== this) return;
+            const { exception } = this;
+            this.exception = null;
+            if (data.reason === "loadFailed") {
+                await this.recover(exception ?? "Unknown error");
                 return;
             }
-            if (this.loopState === LoopType.ALL) this.queue.push(this.queue.previousTrack);
-            // A song that was skipped must not come back.
-            if (this.loopState === LoopType.ONE && data.reason === "finished") this.queue.unshift(this.queue.previousTrack);
-            if (this.queue.length === 0 && this.autoplay) {
-                const next = await this.findSimilar(this.queue.previousTrack);
-                // Someone may have stopped the player or requested a song in the meantime.
-                if (this.client.shoukaku.queue.get(this.guild.id) !== this) return;
-                if (next && !this.queue.currentTrack) this.queue.push(next);
-            }
-            if (this.queue.length > 0) {
-                await player.playTrack({
-                    track: {
-                        encoded: this.queue[0].base64
-                    }
-                });
-                return;
-            }
-            if (!this.embedPlayer?.message) {
-                await this.announce(
-                    Util.createEmbed("info", "That was the last song in the queue. Add another with `play`, and I'll sing on for the price of an apple!").setTitle(
-                        "🍃 The ballad has ended"
-                    )
-                );
-            }
-            this.destroy();
+            this.failures = 0;
+            this.retried = null;
+            // The song broke off after it had started.
+            if (exception) await this.announceException(exception);
+            await this.playNext(data.reason);
         });
-        player.on("exception", async (data: TrackExceptionEvent) => {
-            const track = this.queue.currentTrack;
-            const message = await this.announce(
-                Util.createEmbed("error", `I couldn't play ${track ? track.displayLink : "this song"}, one of my strings snapped!\n${codeBlock(data.exception.message)}`, true)
-            );
-            this.oldExceptionMessage = message?.id ?? null;
-            if (this.embedPlayer?.textChannel) {
-                setTimeout(() => {
-                    this.oldExceptionMessage = null;
-                }, 5_000);
-            }
+        player.on("exception", (data: TrackExceptionEvent) => {
+            this.exception = data.exception.message;
         });
     }
 

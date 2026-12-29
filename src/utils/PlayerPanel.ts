@@ -18,7 +18,7 @@ import {
 import { hasMessageContent } from "../config.js";
 import { Images } from "../constants/index.js";
 import type { Dispatcher } from "../structures/Dispatcher.js";
-import { LoopType } from "../structures/Dispatcher.js";
+import { LoopType } from "../structures/Queue.js";
 import { filterPresets } from "../structures/Filters.js";
 import { searchSources } from "../structures/ShoukakuHandler.js";
 import type { Track } from "../structures/Track.js";

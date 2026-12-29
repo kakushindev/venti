@@ -5,7 +5,7 @@ import { ApplicationCommandOptionType } from "discord.js";
 import type { VentiContext } from "../../structures/CommandContext.js";
 import { VentiInteractionContext } from "../../structures/CommandContext.js";
 import type { Dispatcher } from "../../structures/Dispatcher.js";
-import { LoopType } from "../../structures/Dispatcher.js";
+import { LoopType } from "../../structures/Queue.js";
 import { PlayerCommand } from "../../structures/VentiCommand.js";
 import { Util } from "../../utils/Util.js";
 
