@@ -15,8 +15,8 @@ RUN pnpm install --offline --frozen-lockfile
 # Copy Project files
 COPY . .
 
-# Build TypeScript Project
-RUN pnpm run build
+# Compile only: linting has its own CI job, and tsgolint does not run on Alpine (musl)
+RUN pnpm run compile
 
 # Prune devDependencies
 RUN pnpm prune --prod
