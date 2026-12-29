@@ -1,13 +1,14 @@
 import { ApplyOptions } from "@sapphire/decorators";
 import type { Command } from "@sapphire/framework";
 import type { ApplicationCommandOptionData, GuildBasedChannel, PermissionsString } from "discord.js";
-import { ActionRowBuilder, ApplicationCommandOptionType, ButtonBuilder, ButtonStyle, inlineCode } from "discord.js";
+import { ApplicationCommandOptionType, inlineCode } from "discord.js";
 import { prefix } from "../../config.js";
 import type { VentiContext } from "../../structures/CommandContext.js";
 import { VentiMessageContext } from "../../structures/CommandContext.js";
 import { VentiCommand } from "../../structures/VentiCommand.js";
 import { EmbedPlayer } from "../../utils/EmbedPlayer.js";
 import { deleteMessage } from "../../utils/Messages.js";
+import { createIdlePanel } from "../../utils/PlayerPanel.js";
 import { Util } from "../../utils/Util.js";
 
 // Reading the player back from the REST API needs the message history.
@@ -84,10 +85,7 @@ export class SettingCommand extends VentiCommand {
         }
 
         try {
-            const message = await channel.send({
-                embeds: [EmbedPlayer.generateDefaultEmbed(ctx.guild!, data.prefix ?? prefix)],
-                components: [SettingCommand.createPlayerButtons()]
-            });
+            const message = await channel.send(createIdlePanel(ctx.guild!, data.prefix ?? prefix));
             await this.container.client.databases.guild.setGuildRequester(ctx.guildId, channel.id, message.id);
         } catch (error) {
             this.container.logger.error(error);
@@ -114,18 +112,5 @@ export class SettingCommand extends VentiCommand {
         return ctx.send({
             embeds: [Util.createEmbed("success", "I packed up my stage. You can request songs with `play` in any channel again.", true)]
         });
-    }
-
-    private static createPlayerButtons(): ActionRowBuilder<ButtonBuilder> {
-        const buttons: [id: string, emoji: string, style: ButtonStyle][] = [
-            ["resumepause", "▶️", ButtonStyle.Secondary],
-            ["skip", "⏭", ButtonStyle.Secondary],
-            ["loop", "🔁", ButtonStyle.Secondary],
-            ["stop", "⏹", ButtonStyle.Danger],
-            ["shuffle", "🔀", ButtonStyle.Success]
-        ];
-        return new ActionRowBuilder<ButtonBuilder>().addComponents(
-            buttons.map(([id, name, style]) => new ButtonBuilder().setCustomId(`player_${id}`).setEmoji({ name }).setStyle(style))
-        );
     }
 }
