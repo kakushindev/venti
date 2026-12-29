@@ -5,7 +5,7 @@ import type { ChatInputCommandInteraction, Interaction, MessageComponentInteract
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
 import { VentiInteractionContext } from "../../structures/CommandContext.js";
 import type { Dispatcher } from "../../structures/Dispatcher.js";
-import { LoopType } from "../../structures/Dispatcher.js";
+import { LoopType } from "../../structures/Queue.js";
 import type { VentiCommand } from "../../structures/VentiCommand.js";
 import { createRequestModal } from "../../utils/PlayerPanel.js";
 import { Util } from "../../utils/Util.js";

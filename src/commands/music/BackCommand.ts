@@ -27,6 +27,6 @@ export class BackCommand extends PlayerCommand {
         });
 
         dispatcher.queue.splice(1, 0, previous);
-        return dispatcher.player?.stopTrack();
+        return dispatcher.skip();
     }
 }
