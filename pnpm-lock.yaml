@@ -256,8 +256,8 @@ importers:
         specifier: ^7.1.2000
         version: 7.1.2000
       prisma:
-        specifier: ^8.0.1
-        version: 8.0.1(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.12)(@types/pg@8.23.1)(arktype@2.2.10)(bare-buffer@3.7.4)(magicast@0.5.5)(pg@8.23.1)(redis@6.4.0)(temporal-polyfill@1.0.9)(typescript@7.1.2)(ws@8.23.4)
+        specifier: ^8.0.2
+        version: 8.0.2(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.12)(@types/pg@8.23.1)(arktype@2.2.10)(bare-buffer@3.7.4)(magicast@0.5.5)(pg@8.23.1)(redis@6.4.0)(temporal-polyfill@1.0.9)(typescript@7.1.2)(ws@8.23.4)
       rimraf:
         specifier: ~6.1.7
         version: 6.1.7
@@ -386,19 +386,18 @@ packages:
       effect: ^4.2.0
       redis: '>=5.1.0 <7.0.0'
 
-  '@electric-sql/pglite-socket@0.1.3':
-    resolution: {integrity: sha512-LAciWM0M1dCL8hlsxu2venbVZcdxema0BtDfpWYVqr+Y468UADw0pFWidhKw1M8sfJ8rdLT71tjMmnirf/IZRQ==}
-    hasBin: true
+  '@electric-sql/pglite-pgvector@0.1.1':
+    resolution: {integrity: sha512-9TbcAjBrasPAR1mt80CSZPtFR4aBzfh8SHsCPOF3BHdl9DwSssn8zlZBi0ZfYpO9ExWOsGeqPKh5vjn2a6yeAg==}
     peerDependencies:
-      '@electric-sql/pglite': 0.4.3
+      '@electric-sql/pglite': 0.6.1
 
-  '@electric-sql/pglite-tools@0.3.3':
-    resolution: {integrity: sha512-AlzLJTRJ8+UFgK8CmxIpyIpJ0+YaFw02IiOSdYrqxwPXdSyeIShz8aa9Tq+tYFXdPwcaMp/Fc80mQZ1dkOQ/wg==}
+  '@electric-sql/pglite-tools@0.5.1':
+    resolution: {integrity: sha512-fm+ga6SXBlWfWwR99Zze4lIQtR6htEivxNSzy8A4JoKudkw9pKhvO5nXFGjOi0aYhXhzB3hWE6znCAjHYVlQeA==}
     peerDependencies:
-      '@electric-sql/pglite': 0.4.3
+      '@electric-sql/pglite': 0.6.1
 
-  '@electric-sql/pglite@0.4.3':
-    resolution: {integrity: sha512-ichuWTgtd4mOM1G4SpyGJa5trT03lWbMypDV0fUXUCXg5hiHqVAz/bZyV68NqmkLB7WcYmj1RMJVSp8HV/v/ZQ==}
+  '@electric-sql/pglite@0.6.1':
+    resolution: {integrity: sha512-vdKk6mgzw8uqouCyPa20eNhPafF1OI5LXTvdWBj2plJhDHT2j5ohDdVdZUClJrWwU5MZZB018z68qZec/JmjRw==}
 
   '@emnapi/core@2.0.0-beta.2':
     resolution: {integrity: sha512-MzCVoWtcg4Pm2B3je5mMvYMvj3MmBKw+fU7vbsJc9/iT8ip6/eYIHo/Dsm/mr+wsHB6SEyJDuxB09Yy6r/8+4A==}
@@ -568,9 +567,6 @@ packages:
   '@isaacs/fs-minipass@4.0.1':
     resolution: {integrity: sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==}
     engines: {node: '>=18.0.0'}
-
-  '@isaacs/nonrecursive-glob-match@1.1.13':
-    resolution: {integrity: sha512-ap2HdFYRGVOtvlEWco4U6rroKG8eFIjVCZPggbCBzctGQ/b/U6AFpfYiQazEkpo7aHxf6e7rJjjuRttbcgCylQ==}
 
   '@isaacs/nonrecursive-glob-match@1.1.14':
     resolution: {integrity: sha512-eqjzNmPw1AyLqUOgS+CPLPCYk05vmZ1yXZeUg+Mv0Fg2YTCtPWVT87/Mf9Ybmhdvp4MSpUQofsme45w6pj+p9Q==}
@@ -895,14 +891,14 @@ packages:
     peerDependencies:
       '@prisma/management-api-sdk': ^1.55.0
 
-  '@prisma/composer-cli@0.47.0':
-    resolution: {integrity: sha512-CLIejLa1xQXY2MzMZBUWpoTdLbBV68Dra71hQCNUr1vkj7nTuDcpQliD5ndfzVjmwKmYt4AMg3Yf7xcKAFgc6w==}
+  '@prisma/composer-cli@0.48.0':
+    resolution: {integrity: sha512-+T46wTtmnNyBR9ysjw1O16FhSHATuZnpalFzVypqQDoVsqi2P+vOKIh4Te0U+Wd8npdGH2eguCD1NQgRk3xj3g==}
     engines: {node: ^22.18.0 || ^24.11.0 || >=26.0.0}
     peerDependencies:
       '@prisma/cli-engine': 0.12.5
 
-  '@prisma/composer-prisma-cloud@0.47.0':
-    resolution: {integrity: sha512-VuzgxqayVkFTobrav2/MsuPvXC3RWeKpZrxb+BfnX+86H2mM3f/pUdaWA8SL4Effke+6bj77gmQROQzqSh5htQ==}
+  '@prisma/composer-prisma-cloud@0.48.0':
+    resolution: {integrity: sha512-eaBiejNzLCnny+edsu5hoTiPEDIC2fn84Lw3WxF/Bh+faS4SxEe7LT2G7RPcUSpRLxgrNxARUKQgg6rNS+wOcA==}
     engines: {node: ^22.18.0 || ^24.11.0 || >=26.0.0}
     peerDependencies:
       '@prisma/orm-postgres': 8.0.1
@@ -913,8 +909,8 @@ packages:
       ws:
         optional: true
 
-  '@prisma/composer@0.47.0':
-    resolution: {integrity: sha512-V+2XAeWfgObHtkXaKv2GLjRd0Js9NJB02pO+hTekuzZc0VN3X/9kDMOkTFngCUPtfcQrh7xJZ1mqvagsBPWz0w==}
+  '@prisma/composer@0.48.0':
+    resolution: {integrity: sha512-SLjitbNxpqzqlm4rJ9zwrPGqL863q5ysNFbmgGDl0rJPwLoFJpU3catO2SkkEBuGULvniauHML5tP5y6UlqWZA==}
     engines: {node: ^22.18.0 || ^24.11.0 || >=26.0.0}
     peerDependencies:
       arktype: ^2.2.3
@@ -931,19 +927,19 @@ packages:
     peerDependencies:
       '@prisma/management-api-sdk': ^1.69.0
 
-  '@prisma/debug@7.2.0':
-    resolution: {integrity: sha512-YSGTiSlBAVJPzX4ONZmMotL+ozJwQjRmZweQNIq/ER0tQJKJynNkRB3kyvt37eOfsbMCXk3gnLF6J9OJ4QWftw==}
+  '@prisma/compute-sdk@0.54.0':
+    resolution: {integrity: sha512-0mfaxFL0qj4q7fQrfXYT8vRPmlm/Pl3oW16fy06PrcnWMEbzBj8OwEOypcH4pSnnVz+7E/YP5G68YT+vHwHU1g==}
+    engines: {node: '>=18.0.0'}
+    peerDependencies:
+      '@prisma/management-api-sdk': ^1.69.0
 
-  '@prisma/dev@0.25.2':
-    resolution: {integrity: sha512-igVDlzGSEd/bGutlkh3fXHqXlOkaIHSt+Vpjdo0BrxJ1/wAlDSyntKLqKVNGr2zy22bLVO3majebWZUKINXwdA==}
+  '@prisma/dev@0.27.1':
+    resolution: {integrity: sha512-or8oHJqJ9Ab4FF0yeHIS+n1B0X1carQCYKMthR2T1dlUxGBxOnD0XevYFLSZimZX33/clhIB2oSTf6AI1KfWyw==}
     peerDependencies:
       vite: ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0
     peerDependenciesMeta:
       vite:
         optional: true
-
-  '@prisma/get-platform@7.2.0':
-    resolution: {integrity: sha512-k1V0l0Td1732EHpAfi2eySTezyllok9dXb6UQanajkJQzPUGi3vO2z7jdkz67SypFTdmbnyGYxvEvYZdZsMAVA==}
 
   '@prisma/management-api-sdk@1.128.0':
     resolution: {integrity: sha512-5v+5MW5IqsBloLm17y8l6AGV38kKGYnOCrrzpBGut7ASeJqIv+U0pKvzt0wX8wkkuJWLjGjOmnq8mtwWlXSu+Q==}
@@ -1004,9 +1000,6 @@ packages:
     peerDependenciesMeta:
       typescript:
         optional: true
-
-  '@prisma/query-plan-executor@7.2.0':
-    resolution: {integrity: sha512-EOZmNzcV8uJ0mae3DhTsiHgoNCuu1J9mULQpGCh62zN3PxPTd+qI9tJvk5jOst8WHKQNwJWR3b39t0XvfBB0WQ==}
 
   '@prisma/streams-local@0.1.11':
     resolution: {integrity: sha512-0TcebL559MByKqTJ+SsrFIEg228iw8UCVRFckzgfRSiJqczhs+MuAgWOF9lnOIV/IVqvu+KMnFTH0eDeTQMpUg==}
@@ -1955,9 +1948,6 @@ packages:
   fast-copy@4.3.6:
     resolution: {integrity: sha512-UDQSUJ1QUNrRawylqk5DRqWXl32Qb+ZtyWbbefQBTrIeX3MoqPkxEFEyfHu24+dCof2BOYJBdYCRywwHqx2/sg==}
 
-  fast-decode-uri-component@1.0.1:
-    resolution: {integrity: sha512-WKgKWg5eUxvRZGwW8FvfbaH7AXSh2cL+3j5fMGzUMCxWBJ3dV3a7Wz8y2f/uQ0e3B6WmodD3oS54jTQ9HVTIIg==}
-
   fast-deep-equal@3.1.3:
     resolution: {integrity: sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==}
 
@@ -1966,9 +1956,6 @@ packages:
 
   fast-fifo@1.3.2:
     resolution: {integrity: sha512-/d9sfos4yxzpwkDkuN7k2SqFKtYNmCTzgfEpz82x34IM9/zc8KGxQoXg1liNC/izpRM/MBdt44Nmx41ZWqk+FQ==}
-
-  fast-querystring@1.1.2:
-    resolution: {integrity: sha512-g6KuKWmFXc0fID8WWH0jit4g0AGBoJhCkJMb1RmbsSEUNvQ+ZC8D6CUZ+GtF8nMzSPXnhiePyyqqipzNNEnHjg==}
 
   fast-safe-stringify@2.1.1:
     resolution: {integrity: sha512-W+KJc2dmILlPplD/H4K9l9LcAHAfPtP6BY84uVLXQ6Evcz9Lcg33Y2z1IVblT6xdY54PXYVHEv+0Wpq8Io6zkA==}
@@ -2003,10 +1990,6 @@ packages:
 
   file-uri-to-path@1.0.0:
     resolution: {integrity: sha512-0Zt+s3L7Vf1biwWZ29aARiVYLx7iMGnEUl9x33fbB/j3jR81u/O2LbqK+Bm1CDSNDKVtJ/YjwY7TUd5SkeLQLw==}
-
-  find-my-way@9.7.0:
-    resolution: {integrity: sha512-f2JHn75x2JlwUwLenZypgczR7YWMb/uO9BvUXtus+JMgkbIkLADd38cI4EiV+OQqrGo1Zlq6V8wnqMJ8e62wUQ==}
-    engines: {node: '>=20'}
 
   foreground-child@3.3.1:
     resolution: {integrity: sha512-gIXjKqtFuWEgzFRJA9WCQeSJLZDjgJUOMCMzxtvFq/37KojM1BFGufqsCy0r4qSQmYLsZYMeyRqzIWOMup03sw==}
@@ -2151,10 +2134,6 @@ packages:
 
   magicast@0.5.5:
     resolution: {integrity: sha512-UicdXN8zQ3JHlxVq+28afMXPr1z7WNY6+7EJnzTdQWkTAlMLF5fNCCKxJHBQwGaNGR11581EiQmQzx73+MvszA==}
-
-  minimatch@11.0.28:
-    resolution: {integrity: sha512-jtXG/cRrI1RoEbBqbbMYLA/+rXk52vFbsbo5wW4+YnBnUwhQHbVT0/mPgdfwTlKq2m2MGRrWKELY/UomAaL0VQ==}
-    engines: {node: 20 || >=22}
 
   minimatch@11.0.31:
     resolution: {integrity: sha512-0VVQGntbs5RFfnaw6ANgBB/l2Vxwxah4TK+yhXnTkpSpnQiBksd+msHqiZj3qhn3iTwZpFWTXZPfnOQCMTtcfA==}
@@ -2398,8 +2377,8 @@ packages:
     resolution: {integrity: sha512-HzMy3Geq23nVALD/M2LliU+F+M+gVNsvkQWWqeBZ8HDiCgzo6YPJ/Omrmtq24EFrIsk0a3EkQGEd7bDOo+IhGA==}
     engines: {node: '>=18'}
 
-  prisma@8.0.1:
-    resolution: {integrity: sha512-rGuenjbyJjx+DMjsPMt7JFO4T5tJZpxfJtJ9pjRZvqiuChHF6G2zvh4Fr+AmOYiRQh4sQtTyefaJsSMinRVmHw==}
+  prisma@8.0.2:
+    resolution: {integrity: sha512-fvv2jjDHsUXS4YfcZ4vYUcdzBBkOLlQ0q/tjEgEPmUTKLGCq4/7IYrAKmX8vOO+IZyy7DtvbCuhdlu5Oe64nfg==}
     engines: {node: ^22.18.0 || ^24.11.0 || >=26.0.0}
     hasBin: true
 
@@ -2446,10 +2425,6 @@ packages:
   resolve-pkg-maps@1.0.0:
     resolution: {integrity: sha512-seS2Tj26TBVOC2NIc2rOe2y2ZO7efxITtLZcGSOnHHNOQ7CkiUBfw0Iw2ck6xkIhPwLhKNLS8BO+hEpngQlqzw==}
 
-  ret@0.5.1:
-    resolution: {integrity: sha512-Z/nyvABwcRnRD2mMP7Kz6G1dFZZqX1mNErOnxF42OCQKE07b9k9hK9SQxHL3LFEZUdzQaLM4dId1E/E6Vm4WhA==}
-    engines: {node: '>=10'}
-
   retry@0.12.0:
     resolution: {integrity: sha512-9LkiTwjUh6rT555DtE9rTX+BKByPfrMzEAtnlEtdEwr3Nkffwiihqe2bWADg+OQRjt9gl6ICdmB/ZFDCGAtSow==}
     engines: {node: '>= 4'}
@@ -2491,10 +2466,6 @@ packages:
   run-applescript@7.1.0:
     resolution: {integrity: sha512-DPe5pVFaAsinSaV6QjQ6gdiedWDcRCbUuiQfQa2wmWV7+xC9bGulGI8+TdRmoFkAPaBXk8CrAbnlY2ISniJ47Q==}
     engines: {node: '>=18'}
-
-  safe-regex2@5.1.2:
-    resolution: {integrity: sha512-tAtCGFPPP02VroDVzp4daGi6bC7jWG+41D47GKf18FeH/ubvKQHT9VmhAkvtjNOmJwqtApzWeUpEhkyEYULvmw==}
-    hasBin: true
 
   safe-stable-stringify@2.5.0:
     resolution: {integrity: sha512-b3rppTKm9T+PsVCBEOUR46GWI7fdOs00VKZ1+9c1EWDaDMvjQc6tUwuFyIprgGgTcWoVHSKrU8H31ZHA2e0RHA==}
@@ -2939,15 +2910,15 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@electric-sql/pglite-socket@0.1.3(@electric-sql/pglite@0.4.3)':
+  '@electric-sql/pglite-pgvector@0.1.1(@electric-sql/pglite@0.6.1)':
     dependencies:
-      '@electric-sql/pglite': 0.4.3
+      '@electric-sql/pglite': 0.6.1
 
-  '@electric-sql/pglite-tools@0.3.3(@electric-sql/pglite@0.4.3)':
+  '@electric-sql/pglite-tools@0.5.1(@electric-sql/pglite@0.6.1)':
     dependencies:
-      '@electric-sql/pglite': 0.4.3
+      '@electric-sql/pglite': 0.6.1
 
-  '@electric-sql/pglite@0.4.3': {}
+  '@electric-sql/pglite@0.6.1': {}
 
   '@emnapi/core@2.0.0-beta.2':
     dependencies:
@@ -3046,8 +3017,6 @@ snapshots:
   '@isaacs/fs-minipass@4.0.1':
     dependencies:
       minipass: 7.1.3
-
-  '@isaacs/nonrecursive-glob-match@1.1.13': {}
 
   '@isaacs/nonrecursive-glob-match@1.1.14': {}
 
@@ -3243,10 +3212,10 @@ snapshots:
     transitivePeerDependencies:
       - magicast
 
-  '@prisma/composer-cli@0.47.0(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@prisma/cli-engine@0.12.5(@prisma/management-api-sdk@1.128.0)(magicast@0.5.5))(arktype@2.2.10)(ws@8.23.4)':
+  '@prisma/composer-cli@0.48.0(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@prisma/cli-engine@0.12.5(@prisma/management-api-sdk@1.128.0)(magicast@0.5.5))(arktype@2.2.10)(ws@8.23.4)':
     dependencies:
       '@prisma/cli-engine': 0.12.5(@prisma/management-api-sdk@1.128.0)(magicast@0.5.5)
-      '@prisma/composer': 0.47.0(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(arktype@2.2.10)(ws@8.23.4)
+      '@prisma/composer': 0.48.0(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(arktype@2.2.10)(ws@8.23.4)
       '@prisma/management-api-sdk': 1.128.0
       alchemy: 2.0.0-beta.88(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(effect@4.2.0)(ws@8.23.4)
       effect: 4.2.0
@@ -3262,16 +3231,16 @@ snapshots:
       - ws
       - zod
 
-  '@prisma/composer-prisma-cloud@0.47.0(@prisma/cli-engine@0.12.5(@prisma/management-api-sdk@1.128.0)(magicast@0.5.5))(@prisma/orm-framework@8.0.1(typescript@7.1.2))(@prisma/orm-postgres@8.0.1(e5bae0be2b7710f7786f16752ddf043e))(@types/pg@8.23.1)(bare-buffer@3.7.4)(magicast@0.5.5)(pg@8.23.1)(redis@6.4.0)(typescript@7.1.2)(ws@8.23.4)':
+  '@prisma/composer-prisma-cloud@0.48.0(@prisma/cli-engine@0.12.5(@prisma/management-api-sdk@1.128.0)(magicast@0.5.5))(@prisma/orm-framework@8.0.1(typescript@7.1.2))(@prisma/orm-postgres@8.0.1(e5bae0be2b7710f7786f16752ddf043e))(@types/pg@8.23.1)(bare-buffer@3.7.4)(magicast@0.5.5)(pg@8.23.1)(redis@6.4.0)(typescript@7.1.2)(ws@8.23.4)':
     dependencies:
       '@distilled.cloud/core': 1.0.0-rc.24(effect@4.2.0)
       '@distilled.cloud/prisma': 1.0.0-rc.24(effect@4.2.0)
       '@effect/platform-bun': 4.2.0(effect@4.2.0)
       '@effect/platform-node': 4.2.0(effect@4.2.0)(redis@6.4.0)
       '@effect/platform-node-shared': 4.2.0(effect@4.2.0)
-      '@prisma/composer': 0.47.0(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(arktype@2.2.10)(ws@8.23.4)
-      '@prisma/compute-sdk': 0.53.0(@prisma/management-api-sdk@1.128.0)(bare-buffer@3.7.4)
-      '@prisma/dev': 0.25.2(typescript@7.1.2)
+      '@prisma/composer': 0.48.0(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(arktype@2.2.10)(ws@8.23.4)
+      '@prisma/compute-sdk': 0.54.0(@prisma/management-api-sdk@1.128.0)(bare-buffer@3.7.4)
+      '@prisma/dev': 0.27.1(typescript@7.1.2)
       '@prisma/management-api-sdk': 1.128.0
       '@prisma/orm-postgres': 8.0.1(e5bae0be2b7710f7786f16752ddf043e)
       '@prisma/orm-toolchain': 8.0.1(@prisma/cli-engine@0.12.5(@prisma/management-api-sdk@1.128.0)(magicast@0.5.5))(@prisma/orm-framework@8.0.1(typescript@7.1.2))(magicast@0.5.5)(typescript@7.1.2)
@@ -3318,7 +3287,7 @@ snapshots:
       - vue-tsc
       - zod
 
-  '@prisma/composer@0.47.0(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(arktype@2.2.10)(ws@8.23.4)':
+  '@prisma/composer@0.48.0(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(arktype@2.2.10)(ws@8.23.4)':
     dependencies:
       '@prisma/management-api-sdk': 1.128.0
       '@standard-schema/spec': 1.1.0
@@ -3360,17 +3329,35 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@prisma/debug@7.2.0': {}
-
-  '@prisma/dev@0.25.2(typescript@7.1.2)':
+  '@prisma/compute-sdk@0.54.0(@prisma/management-api-sdk@1.128.0)(bare-buffer@3.7.4)':
     dependencies:
-      '@electric-sql/pglite': 0.4.3
-      '@electric-sql/pglite-socket': 0.1.3(@electric-sql/pglite@0.4.3)
-      '@electric-sql/pglite-tools': 0.3.3(@electric-sql/pglite@0.4.3)
-      '@prisma/get-platform': 7.2.0
-      '@prisma/query-plan-executor': 7.2.0
+      '@prisma/management-api-sdk': 1.128.0
+      '@vercel/nft': 1.11.18
+      better-result: 2.10.0
+      esbuild: 0.28.2
+      jiti: 2.7.0
+      magicast: 0.5.5
+      picomatch: 4.0.7
+      tar-stream: 3.3.0(bare-buffer@3.7.4)
+      tiny-invariant: 1.3.3
+      ws: 8.23.4
+      yaml: 2.9.1
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bufferutil
+      - encoding
+      - react-native-b4a
+      - rollup
+      - supports-color
+      - utf-8-validate
+
+  '@prisma/dev@0.27.1(typescript@7.1.2)':
+    dependencies:
+      '@electric-sql/pglite': 0.6.1
+      '@electric-sql/pglite-pgvector': 0.1.1(@electric-sql/pglite@0.6.1)
+      '@electric-sql/pglite-tools': 0.5.1(@electric-sql/pglite@0.6.1)
       '@prisma/streams-local': 0.1.11
-      find-my-way: 9.7.0
       foreground-child: 3.3.1
       get-port-please: 3.2.0
       pathe: 2.0.3
@@ -3381,10 +3368,6 @@ snapshots:
       zeptomatch: 2.1.0
     transitivePeerDependencies:
       - typescript
-
-  '@prisma/get-platform@7.2.0':
-    dependencies:
-      '@prisma/debug': 7.2.0
 
   '@prisma/management-api-sdk@1.128.0':
     dependencies:
@@ -3480,8 +3463,6 @@ snapshots:
       typescript: 7.1.2
     transitivePeerDependencies:
       - magicast
-
-  '@prisma/query-plan-executor@7.2.0': {}
 
   '@prisma/streams-local@0.1.11':
     dependencies:
@@ -4157,17 +4138,11 @@ snapshots:
 
   fast-copy@4.3.6: {}
 
-  fast-decode-uri-component@1.0.1: {}
-
   fast-deep-equal@3.1.3: {}
 
   fast-deep-equal@3.1.5: {}
 
   fast-fifo@1.3.2: {}
-
-  fast-querystring@1.1.2:
-    dependencies:
-      fast-decode-uri-component: 1.0.1
 
   fast-safe-stringify@2.1.1: {}
 
@@ -4195,12 +4170,6 @@ snapshots:
 
   file-uri-to-path@1.0.0: {}
 
-  find-my-way@9.7.0:
-    dependencies:
-      fast-deep-equal: 3.1.5
-      fast-querystring: 1.1.2
-      safe-regex2: 5.1.2
-
   foreground-child@3.3.1:
     dependencies:
       cross-spawn: 7.1.2
@@ -4227,7 +4196,7 @@ snapshots:
 
   glob@14.0.9:
     dependencies:
-      minimatch: 11.0.28
+      minimatch: 11.0.31
       minipass: 7.1.3
       path-scurry: 3.0.3
 
@@ -4312,11 +4281,6 @@ snapshots:
       '@babel/parser': 7.29.21
       '@babel/types': 7.29.20
       source-map-js: 1.3.0
-
-  minimatch@11.0.28:
-    dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.1.13
-      brace-expansion: 5.1.6
 
   minimatch@11.0.31:
     dependencies:
@@ -4571,13 +4535,13 @@ snapshots:
     dependencies:
       parse-ms: 4.0.0
 
-  prisma@8.0.1(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.12)(@types/pg@8.23.1)(arktype@2.2.10)(bare-buffer@3.7.4)(magicast@0.5.5)(pg@8.23.1)(redis@6.4.0)(temporal-polyfill@1.0.9)(typescript@7.1.2)(ws@8.23.4):
+  prisma@8.0.2(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.12)(@types/pg@8.23.1)(arktype@2.2.10)(bare-buffer@3.7.4)(magicast@0.5.5)(pg@8.23.1)(redis@6.4.0)(temporal-polyfill@1.0.9)(typescript@7.1.2)(ws@8.23.4):
     dependencies:
       '@manypkg/tools': 2.1.2
       '@prisma/cli-engine': 0.12.5(@prisma/management-api-sdk@1.128.0)(magicast@0.5.5)
-      '@prisma/composer': 0.47.0(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(arktype@2.2.10)(ws@8.23.4)
-      '@prisma/composer-cli': 0.47.0(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@prisma/cli-engine@0.12.5(@prisma/management-api-sdk@1.128.0)(magicast@0.5.5))(arktype@2.2.10)(ws@8.23.4)
-      '@prisma/composer-prisma-cloud': 0.47.0(@prisma/cli-engine@0.12.5(@prisma/management-api-sdk@1.128.0)(magicast@0.5.5))(@prisma/orm-framework@8.0.1(typescript@7.1.2))(@prisma/orm-postgres@8.0.1(e5bae0be2b7710f7786f16752ddf043e))(@types/pg@8.23.1)(bare-buffer@3.7.4)(magicast@0.5.5)(pg@8.23.1)(redis@6.4.0)(typescript@7.1.2)(ws@8.23.4)
+      '@prisma/composer': 0.48.0(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(arktype@2.2.10)(ws@8.23.4)
+      '@prisma/composer-cli': 0.48.0(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@prisma/cli-engine@0.12.5(@prisma/management-api-sdk@1.128.0)(magicast@0.5.5))(arktype@2.2.10)(ws@8.23.4)
+      '@prisma/composer-prisma-cloud': 0.48.0(@prisma/cli-engine@0.12.5(@prisma/management-api-sdk@1.128.0)(magicast@0.5.5))(@prisma/orm-framework@8.0.1(typescript@7.1.2))(@prisma/orm-postgres@8.0.1(e5bae0be2b7710f7786f16752ddf043e))(@types/pg@8.23.1)(bare-buffer@3.7.4)(magicast@0.5.5)(pg@8.23.1)(redis@6.4.0)(typescript@7.1.2)(ws@8.23.4)
       '@prisma/compute-sdk': 0.53.0(@prisma/management-api-sdk@1.128.0)(bare-buffer@3.7.4)
       '@prisma/management-api-sdk': 1.128.0
       '@prisma/orm-family-sql': 8.0.1(@prisma/orm-framework@8.0.1(typescript@7.1.2))(@prisma/orm-toolchain@8.0.1(@prisma/cli-engine@0.12.5(@prisma/management-api-sdk@1.128.0)(magicast@0.5.5))(@prisma/orm-framework@8.0.1(typescript@7.1.2))(magicast@0.5.5)(typescript@7.1.2))(typescript@7.1.2)
@@ -4676,8 +4640,6 @@ snapshots:
 
   resolve-pkg-maps@1.0.0: {}
 
-  ret@0.5.1: {}
-
   retry@0.12.0: {}
 
   rimraf@6.1.7:
@@ -4743,10 +4705,6 @@ snapshots:
       '@rolldown/binding-win32-x64-msvc': 1.2.19
 
   run-applescript@7.1.0: {}
-
-  safe-regex2@5.1.2:
-    dependencies:
-      ret: 0.5.1
 
   safe-stable-stringify@2.5.0: {}
 
