@@ -57,7 +57,7 @@
     "oxfmt": "^0.85.0",
     "oxlint": "^1.100.0",
     "oxlint-tsgolint": "^7.1.2000",
-    "prisma": "^8.0.1",
+    "prisma": "^8.0.2",
     "rimraf": "~6.1.7",
     "typescript": "^7.1.2"
   },
